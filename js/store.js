@@ -125,6 +125,7 @@ export function defaults() {
       penalties: true,
       sass: true,
       proof: true,
+      parrot: true,
       listenMic: false,
       keepAwake: true,
       vibrate: true,

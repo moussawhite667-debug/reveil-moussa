@@ -8,6 +8,7 @@ import * as Ch from './challenges.js';
 import * as Notify from './notify.js';
 import * as Proof from './proof.js';
 import * as Brain from './brain.js';
+import * as Bird from './bird.js';
 
 const $ = s => document.querySelector(s);
 
@@ -164,7 +165,10 @@ function speakQuestion(ch) {
   }
 
   let line = ch.q;
-  if (ch.type === 'task') {
+  if (ch.type === 'parrot') {
+    // il coupe la parole : c'est son rôle
+    line = 'Et maintenant, le perroquet. ' + ch.q + '. Dis-le malgré lui.';
+  } else if (ch.type === 'task') {
     line = 'Défi suivant. ' + ch.q + '.'
       + (ch.proof ? ' Et je veux une photo. Sors le téléphone et prouve-le.' : ' Fais-le vraiment.');
   }
@@ -283,9 +287,24 @@ function bad(msg, keepAnswer) {
   const st = Store.get();
   // on retient la catégorie qui pose problème : c'est la matière du cerveau
   if (S.list[S.index] && S.list[S.index].category) S.missed = S.list[S.index].category;
+  // le perroquet garde la mémoire de ses moqueries
+  if (S.list[S.index] && S.list[S.index].type === 'parrot') S.parrotFails = (S.parrotFails || 0) + 1;
   const line = withSass(msg || Ch.pick(Store.LINES.wrong));
   el.hint.textContent = line;
   Voice.say(line, { voice: S.alarm.voice, settings: st.settings });
+  // le perroquet en rajoute une couche, avec sa voix aiguë
+  const ch0 = S.list[S.index];
+  if (ch0 && ch0.type === 'parrot' && ch0.parrot) {
+    const jab = Bird.comment(false);
+    setTimeout(() => {
+      if (!S) return;
+      Voice.say(jab, {
+        voice: 'normal',
+        settings: Object.assign({}, st.settings, { voicePitch: 1.5, voiceRate: 1.2 }),
+        duck: false
+      });
+    }, 1400);
+  }
   if (!keepAnswer) {
     const inp = el.zone.querySelector('input.answer');
     if (inp) { inp.value = ''; try { inp.focus(); } catch (e) {} }
@@ -312,6 +331,7 @@ function buildUI(ch) {
     case 'sequence': return uiSequence(ch);
     case 'clock': return uiClock(ch);
     case 'speak': return uiSpeak(ch);
+    case 'parrot': return uiParrot(ch);
     case 'shake': return uiShake(ch);
     case 'order': return uiOrder(ch);
     case 'task': return uiTask(ch);
@@ -587,6 +607,144 @@ function uiSpeak(ch) {
   };
 }
 
+/* ===========================================================
+   LE PERROQUET
+   =========================================================== */
+function uiParrot(ch) {
+  const target = ch.need || 1;
+  let ok = 0;               // combien de fois la phrase a été dite correctement
+  let yelling = null;       // le minuteur des cris
+  let rec = null;
+  let listening = false;
+
+  el.zone.innerHTML =
+    '<div class="parrotbox">' +
+      '<div class="parrot" id="parrot-bird" aria-hidden="true">🦜</div>' +
+      '<div class="parrotcry" id="parrot-cry">…</div>' +
+    '</div>' +
+    '<p class="parrotsay" id="parrot-phrase">« ' + escapeHtml(ch.phrase) + ' »</p>' +
+    '<p class="small muted center" style="margin:2px 0 10px">Dis-le à voix haute, <b>malgré lui</b>.</p>' +
+    '<button class="tapzone" id="parrot-mic">🎙 ' + (target > 1 ? 'DIS-LE (' + target + ' fois)' : 'DIS-LE') +
+      '<br><span style="font-size:13px;font-weight:600;opacity:.7">Appuie puis parle</span></button>' +
+    '<div class="parrotcount" id="parrot-count"></div>' +
+    '<button class="btn" id="parrot-manual" style="margin-top:8px">Je l\'ai dit — valider</button>';
+
+  const cry = $('#parrot-cry');
+  const birdEl = $('#parrot-bird');
+  const countEl = $('#parrot-count');
+  const mic = $('#parrot-mic');
+  const manual = $('#parrot-manual');
+
+  const renderCount = () => {
+    countEl.innerHTML = Array.from({ length: target }, (_, i) =>
+      '<i class="' + (i < ok ? 'on' : '') + '"></i>').join('');
+  };
+  renderCount();
+
+  // --- les cris : le perroquet hurle par-dessus, de plus en plus fort ---
+  const shout = () => {
+    const line = Bird.noise();
+    cry.textContent = line;
+    cry.classList.remove('pop');
+    void cry.offsetWidth;      // relance l'animation
+    cry.classList.add('pop');
+    birdEl.classList.remove('flap');
+    void birdEl.offsetWidth;
+    birdEl.classList.add('flap');
+    // le perroquet parle aussi : voix aiguë, courte
+    if (ch.parrot) {
+      Voice.say(line, { voice: 'normal', settings: Object.assign({}, Store.get().settings, { voicePitch: 1.5, voiceRate: 1.15 }), duck: false });
+    }
+  };
+
+  if (ch.parrot) {
+    setTimeout(shout, 400);
+    yelling = setInterval(shout, ch.gap);
+  } else {
+    cry.textContent = '(le perroquet est parti)';
+  }
+
+  const stopYelling = () => { if (yelling) { clearInterval(yelling); yelling = null; } };
+
+  const success = () => {
+    ok++;
+    renderCount();
+    Sound.ui.ok(); vibrate(35);
+    if (ok >= target) {
+      stopYelling();
+      mic.disabled = true; mic.style.opacity = '.5';
+      manual.disabled = true; manual.style.opacity = '.5';
+      const praise = Bird.comment(true);
+      cry.textContent = praise;
+      Voice.say(praise, { voice: 'normal', settings: Object.assign({}, Store.get().settings, { voicePitch: 1.4 }), duck: false });
+      Bird.remember(true);
+      setTimeout(() => { if (S && S.list[S.index] === ch) good(); }, 900);
+    } else {
+      cry.textContent = 'Encore. ' + (target - ok) + ' fois.';
+    }
+  };
+
+  const fail = (why) => {
+    stopYelling();
+    const sass = Bird.comment(false);
+    cry.textContent = sass;
+    Bird.remember(false);
+    try { el.hint.textContent = sass; } catch (e) {}
+    bad(why || 'Le perroquet n\'a rien entendu de correct.', true);
+    // le perroquet reprend ses cris après la réprimande
+    if (ch.parrot) setTimeout(() => { if (S && yelling === null) yelling = setInterval(shout, ch.gap); }, 1200);
+  };
+
+  // --- la reconnaissance vocale, si l'appareil en a une ---
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    mic.onclick = () => { cry.textContent = 'Pas de micro ici : valide à la main.'; };
+    manual.onclick = () => success();   // repli honnête : pas de punition sans micro
+    return;
+  }
+
+  mic.onclick = () => {
+    if (listening) { try { rec.abort(); } catch (e) {} }
+    try { rec = new SR(); } catch (e) { cry.textContent = 'Micro indisponible.'; return; }
+    rec.lang = 'fr-FR';
+    rec.interimResults = false;
+    rec.maxAlternatives = 4;
+    listening = true;
+    mic.classList.add('listening');
+    Sound.duck(6000);
+
+    let done = false;
+    const guard = setTimeout(() => {
+      if (done) return;
+      done = true; listening = false;
+      mic.classList.remove('listening');
+      fail('Je n\'ai rien entendu.');
+    }, 7000);
+
+    rec.onresult = e => {
+      done = true; clearTimeout(guard);
+      listening = false; mic.classList.remove('listening');
+      const alts = [...e.results[0]].map(x => x.transcript);
+      const best = alts.map(a => ({ a, s: Bird.scores(ch.phrase, a) })).sort((x, y) => y.s - x.s)[0];
+      cry.textContent = '« ' + (best.a || '…') + ' »';
+      const d = (S && S.plan && S.plan.level) || (S && S.alarm && S.alarm.difficulty) || 2;
+      if (Bird.judge(ch.phrase, best.a, d)) {
+        success();
+      } else {
+        fail('Ce n\'est pas la phrase.');
+      }
+    };
+    rec.onerror = () => {
+      done = true; clearTimeout(guard);
+      listening = false; mic.classList.remove('listening');
+      cry.textContent = 'Micro refusé : valide en dessous.';
+    };
+    try { rec.start(); } catch (e) { cry.textContent = 'Micro indisponible : valide en dessous.'; }
+  };
+
+  manual.onclick = () => success();
+}
+
 function uiShake(ch) {
   const target = +ch.answer;
   let count = 0;
@@ -746,6 +904,7 @@ function finish() {
     level: S.plan ? S.plan.level : (S.alarm.difficulty || 2),
     cats: S.missed ? [S.missed] : [],
     eased: !!S.eased,
+    parrotFails: S.parrotFails || 0,
     secs: Math.round((Date.now() - S.startedAt) / 1000)
   });
   st.stats.history = st.stats.history.slice(0, 60);

@@ -18,6 +18,9 @@ const PROOF_TASKS = [
 export function needsProof(task) { return PROOF_TASKS.includes(task); }
 export const PROOF_LIST = PROOF_TASKS;
 
+import { parrotChallenge as _parrotChallenge } from './bird.js';
+export { _parrotChallenge as parrotChallenge };
+
 export const DIFFICULTIES = {
   1: { name: 'Facile',     timer: 0,  penalty: 0, extra: 0, hint: 'Sans chrono, erreurs gratuites' },
   2: { name: 'Normal',     timer: 0,  penalty: 0, extra: 0, hint: 'Sans chrono' },
@@ -449,6 +452,10 @@ export function build(alarm, state) {
   if (cats.count) add(() => countChallenge(), 2);
   if (cats.clock) { add(() => clockChallenge(diff), 2); }
   if (cats.speak) add(() => speakChallenge(), 2);
+  // le perroquet : un défi qui fait parler à voix haute pendant qu'il crie
+  if (cats.parrot && (state.settings ? state.settings.parrot !== false : true)) {
+    add(() => _parrotChallenge(diff, state), 2);
+  }
   if (cats.shake) add(() => shakeChallenge(diff), 1);
   // les tâches avec preuve photo n'entrent que si le réglage est actif
   const proofOn = !(state.settings && state.settings.proof === false);

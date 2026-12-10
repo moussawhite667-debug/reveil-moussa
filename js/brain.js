@@ -30,7 +30,10 @@ export function morningScore(h) {
   const errors = Math.min(12, h.errors || 0);
   const snoozes = Math.min(5, h.snoozes || 0);
   // une erreur coûte moins qu'un report : le report est le vrai ennemi
-  const penalty = errors * 0.055 + snoozes * 0.16;
+  let penalty = errors * 0.055 + snoozes * 0.16;
+  // se faire avoir par le perroquet compte comme une erreur à moitié :
+  // ce n'est pas grave, mais ça veut dire qu'on n'articulait pas encore
+  if (h.parrotFails) penalty += Math.min(3, h.parrotFails) * 0.03;
   return clamp(1 - penalty, 0, 1);
 }
 

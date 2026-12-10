@@ -14,6 +14,30 @@ Et un **projet Android natif** qui sonne écran éteint, application fermée.
 
 ---
 
+## 🦜 Le perroquet
+
+Inspiré d'un réveil vu sur TikTok : un perroquet qui crie par-dessus la voix de
+Moussa et se moque quand on se rate.
+
+Le mécanisme de réveil est précis, et ce n'est pas l'humour :
+
+1. **Le défi force à parler à voix haute.** On ne peut pas articuler une phrase
+   en restant dans le demi-sommeil.
+2. **Le perroquet crie pendant ce temps** — un cri toutes les 1,1 à 3 secondes
+   selon la difficulté — avec une voix aiguë (pitch 1,5) et rapide.
+3. **Il faut être reconnu malgré le bruit.** La reconnaissance vocale doit
+   identifier la phrase alors que le perroquet la couvre. Le seuil monte avec la
+   difficulté (55 % → 78 % des mots justes).
+4. **Il répète mal, exprès** : « Ho ho ho, aide-moi ! », « Habitante de la nuit ! »,
+   « Wesh, c'est quoi ce réveil ? »
+5. **Après l'échec, il commente** : « Il a pondu un œuf. », « Deux neurones, un
+   seul réveillé. » — et ses moqueries sont enregistrées.
+
+Réglable dans **Réglages → Le perroquet**. Coupé, le défi devient un simple
+« dis-le à voix haute ». Ses craquages entrent dans le score du matin, à moitié
+du poids d'une erreur : ce n'est pas grave, mais ça veut dire qu'on n'articulait
+pas encore.
+
 ## 🔄 Mise à jour automatique
 
 L'app installée se met à jour **par-dessus elle-même**, sans désinstallation :

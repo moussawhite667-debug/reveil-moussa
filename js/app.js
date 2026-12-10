@@ -5,6 +5,7 @@ import * as Store from './store.js';
 import * as Sound from './sound.js';
 import * as Voice from './voice.js';
 import * as Brain from './brain.js';
+import * as Bird from './bird.js';
 import * as Update from './update.js';
 import * as Secure from './secure.js';
 import * as Ch from './challenges.js';
@@ -13,7 +14,7 @@ import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -530,6 +531,10 @@ function renderActivity() {
       ? Brain.level(st.alarms[0], st).level + '/5' : '—';
     $b('#br-mornings').textContent = b.mornings;
     $b('#br-bar').style.width = (b.score == null ? 0 : b.score) + '%';
+    const pb = Bird.summary(st);
+    const pe = $b('#br-parrot');
+    if (pe) pe.textContent = '🦜 ' + pb.verdict +
+      (pb.total ? ' (' + pb.craques + ' craquage' + (pb.craques > 1 ? 's' : '') + ')' : '');
   } catch (e) {}
 
   $('#st-streak').textContent = st.stats.streak;
@@ -567,6 +572,7 @@ function renderSettings() {
   $('#s-volume').value = st.settings.volume;
   $('#s-sass').checked = st.settings.sass;
   $('#s-proof').checked = st.settings.proof !== false;
+  $('#s-parrot').checked = st.settings.parrot !== false;
   try {
     const uv = $('#s-upd-version');
     if (uv) uv.textContent = 'v' + VERSION + (Update.isNative() ? ' (APK)' : ' (web)');
@@ -612,6 +618,7 @@ function bindSettings() {
   };
   $('#s-sass').onchange = e => { Store.get().settings.sass = e.target.checked; Store.save(); };
   $('#s-proof').onchange = e => { Store.get().settings.proof = e.target.checked; Store.save(); };
+  $('#s-parrot').onchange = e => { Store.get().settings.parrot = e.target.checked; Store.save(); };
   const updBtn = $('#s-update');
   if (updBtn) updBtn.onclick = () => checkUpdate(true);
   $('#s-mic').onchange = e => { Store.get().settings.listenMic = e.target.checked; Store.save(); };
