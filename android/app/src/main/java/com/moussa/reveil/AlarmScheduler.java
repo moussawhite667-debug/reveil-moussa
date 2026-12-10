@@ -48,8 +48,11 @@ public class AlarmScheduler {
      */
     private static void setWakeAlarm(Context ctx, AlarmManager am, long when, PendingIntent pi, String label) {
         try {
+            Intent showIntent = new Intent(ctx, MainActivity.class);
+            showIntent.setAction(MainActivity.ACTION_OPEN_RING);
+            showIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent show = PendingIntent.getActivity(ctx, 9000,
-                    new Intent(ctx, MainActivity.class),
+                    showIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             am.setAlarmClock(new AlarmManager.AlarmClockInfo(when, show), pi);
         } catch (Exception e) {

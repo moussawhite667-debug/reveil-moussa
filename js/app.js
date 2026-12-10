@@ -14,7 +14,7 @@ import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.14.0';
+const VERSION = '1.15.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -776,10 +776,10 @@ function renderSecurity(nat) {
   const rows = [];
   const push = (k, ok, txt) => rows.push({ k: k, ok: ok, txt: txt || '' });
 
-  const sec = nat ? Notify.nativeSecurity() : null;
+  const sec = Notify.isAndroid() ? Notify.nativeSecurity() : null;
   const p = Notify.nativePermissions();
 
-  if (nat) {
+  if (Notify.isAndroid()) {
     if (sec) {
       push('Signature de l\'application', sec.signature === true,
         sec.signature ? 'certificat d\'origine' : 'APK étranger : pont JS coupé');
@@ -792,8 +792,10 @@ function renderSecurity(nat) {
     } else {
       push('Signature de l\'application', false, 'rapport indisponible');
     }
-    push('Alarme exacte', p.exact, p.exact ? 'accordée' : 'à autoriser');
-    push('Batterie', p.battery, p.battery ? 'sans restriction' : 'à autoriser');
+    if (nat) {
+      push('Alarme exacte', p.exact, p.exact ? 'accordée' : 'à autoriser');
+      push('Batterie', p.battery, p.battery ? 'sans restriction' : 'à autoriser');
+    }
   }
   push('Notifications', Notify.permission() === 'granted',
     Notify.permission() === 'granted' ? 'accordées' : 'non accordées');
@@ -802,11 +804,11 @@ function renderSecurity(nat) {
 
   box.innerHTML = rows.map(r =>
     '<div class="envrow"><span>' + r.k + '</span>' +
-    '<b class="' + (r.ok ? 'ok' : (nat ? 'amber' : 'muted')) + '">' +
+    '<b class="' + (r.ok ? 'ok' : (Notify.isAndroid() ? 'amber' : 'muted')) + '">' +
     (r.txt || (r.ok ? 'oui' : 'non')) + '</b></div>').join('');
 
   if (hint) {
-    hint.textContent = nat
+    hint.textContent = Notify.isAndroid()
       ? 'Le pont JavaScript est coupé si la signature ne correspond pas : un APK resigné ne peut pas programmer tes alarmes.'
       : 'Version web : la signature et les scellés ne se vérifient que dans l\'application Android.';
   }

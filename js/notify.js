@@ -107,6 +107,11 @@ export function isNative() {
   return !!(window.Native && typeof window.Native.setAlarms === 'function');
 }
 
+/** dans l'APK, même si le pont principal a été coupé par le contrôle de signature */
+export function isAndroid() {
+  return !!(window.NativeSec || window.Native);
+}
+
 export function nativePermissions() {
   if (!isNative()) return { exact: true, battery: true };
   let exact = true, battery = true;
@@ -116,9 +121,11 @@ export function nativePermissions() {
 }
 
 export function nativeSecurity() {
-  if (!isNative()) return null;
+  if (!isAndroid()) return null;
   try {
-    const raw = window.Native.securityReport();
+    const raw = window.NativeSec && window.NativeSec.securityReport
+      ? window.NativeSec.securityReport()
+      : window.Native.securityReport();
     return raw ? JSON.parse(raw) : null;
   } catch (e) { return null; }
 }

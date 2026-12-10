@@ -12,6 +12,9 @@ import androidx.core.app.ActivityCompat;
 /** L'application : la PWA complète, embarquée. */
 public class MainActivity extends AppCompatActivity {
 
+    /** action interne : ouvre l'écran de défis (utilisée par le service d'alarme) */
+    public static final String ACTION_OPEN_RING = "com.moussa.reveil.OPEN_RING";
+
     private WebView web;
 
     @Override
@@ -36,6 +39,10 @@ public class MainActivity extends AppCompatActivity {
         // On ne bloque pas l'application (une alarme doit sonner), mais on
         // refuse la passerelle JavaScript si l'APK n'est pas le nôtre : une
         // version resignée ne doit pas pouvoir piloter les alarmes.
+        // pont lecture seule : l'état de sécurité reste consultable même si le
+        // pont principal est coupé, sinon l'écran « Sécurité » serait menteur
+        web.addJavascriptInterface(new com.moussa.reveil.SecBridge(this), "NativeSec");
+
         // un build de développement (débogable) garde son pont pour pouvoir
         // travailler ; un build de production resigné le perd.
         final boolean devBuild = com.moussa.reveil.security.Sec.debuggable(this);
@@ -57,12 +64,21 @@ public class MainActivity extends AppCompatActivity {
         handleAlarmScreenRequest(intent);
     }
 
+    /**
+     * Seule commande acceptée de l'extérieur : « ouvre l'écran de défis ».
+     * Aucun texte, aucune donnée, aucun paramètre n'est lu depuis l'intent —
+     * une application tierce ne peut donc rien injecter dans la page.
+     */
     private void handleAlarmScreenRequest(Intent intent) {
         if (intent == null) return;
-        if (intent.getBooleanExtra("openRing", false) && web != null) {
-            web.postDelayed(() -> web.evaluateJavascript(
-                    "window.MOUSSA && window.MOUSSA.start && window.MOUSSA.start()", null), 900);
-        }
+        if (!ACTION_OPEN_RING.equals(intent.getAction())) return;
+        if (web == null) return;
+        web.postDelayed(() -> {
+            try {
+                web.evaluateJavascript(
+                        "window.MOUSSA && window.MOUSSA.start && window.MOUSSA.start()", null);
+            } catch (Exception ignored) { }
+        }, 900);
     }
 
     @Override

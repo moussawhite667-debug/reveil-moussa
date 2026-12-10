@@ -4,6 +4,7 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 -keep class com.moussa.reveil.NativeBridge { *; }
+-keep class com.moussa.reveil.SecBridge { *; }
 -keep class com.moussa.reveil.WebViewSetup { *; }
 -keep class com.moussa.reveil.AssetPage { *; }
 -keep class com.moussa.reveil.Updater { *; }

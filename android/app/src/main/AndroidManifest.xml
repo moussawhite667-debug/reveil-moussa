@@ -47,6 +47,12 @@
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:theme="@style/Theme.ReveilMoussa">
             <intent-filter>
+                <!-- seul chemin d'entrée depuis l'extérieur : notre propre schéma,
+                     sans données. Une app tierce ne peut rien injecter. -->
+                <action android:name="com.moussa.reveil.OPEN_RING" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
