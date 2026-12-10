@@ -142,7 +142,18 @@ cfg = {
 }
 (OUT / 'vercel.json').write_text(json.dumps(cfg, indent=2), encoding='ascii')
 
-files = [{"file": p.name, "data": p.read_text(encoding='ascii')} for p in sorted(OUT.iterdir()) if p.is_file()]
+# clips de la voix enregistrée (binaires : copiés tels quels, hors JSON)
+import shutil
+vsrc = ROOT / 'deploy' / 'voice'
+if vsrc.exists():
+    shutil.copytree(vsrc, OUT / 'voice', dirs_exist_ok=True)
+    man = OUT / 'voice' / 'manifest.json'
+    if man.exists():   # JSON échappé en \uXXXX, donc 100 % ASCII
+        man.write_text(json.dumps(json.loads(man.read_text(encoding='utf-8')),
+                                  ensure_ascii=True, indent=1), encoding='ascii')
+
+files = [{"file": p.name, "data": p.read_text(encoding='ascii')}
+         for p in sorted(OUT.iterdir()) if p.is_file()]
 (ROOT / 'deploy' / 'ascii_files.json').write_text(json.dumps(files, ensure_ascii=True))
 
 for f in files:

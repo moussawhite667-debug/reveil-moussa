@@ -203,6 +203,17 @@ self.addEventListener('periodicsync', e => {
     '/sw.js\n  Cache-Control: public, max-age=0, must-revalidate\n\n'
     '/manifest.webmanifest\n  Content-Type: application/manifest+json\n', encoding='utf-8')
 
+# ---- 8. clips de voix enregistrée
+import shutil as _sh
+voice_src = ROOT / 'voice'
+if voice_src.exists():
+    (OUT / 'voice').mkdir(exist_ok=True)
+    for f in ['manifest.json']:
+        if (voice_src / f).exists():
+            _sh.copy(voice_src / f, OUT / 'voice' / f)
+    if (voice_src / 'clips').exists():
+        _sh.copytree(voice_src / 'clips', OUT / 'voice' / 'clips', dirs_exist_ok=True)
+
 sizes = {p.name: p.stat().st_size for p in sorted(OUT.iterdir())}
 print('deploy/ :')
 for k, v in sizes.items():

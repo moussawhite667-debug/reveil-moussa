@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "voice": "Moussa (voix enregistrée)",
+ "phrases": {
+  "moussa c est moi tu ne vas pas rester dans ce lit une minute de plus": "n000",
+  "debout moussa je compte jusqu a trois et je ne suis pas patient": "n001",
+  "moussa ta journee commence et tu es encore sous la couette on arrete ca": "n002",
+  "moussa debout tu sais tres bien que je ne vais pas te lacher": "n003",
+  "moussa le lit ne te rapportera rien ce matin": "n004",
+  "je m appelle moussa et je suis ton reveil on ne dort pas quand je parle": "n005",
+  "moussa tu as trois secondes pour te reveiller correctement": "n006",
+  "debout moussa c est reparti pour un tour": "n007",
+  "c est bon moussa tu es reveille tu peux y aller je te libere": "n008",
+  "termine moussa tu as merite ta journee leve toi maintenant": "n009"
+ },
+ "mots": {},
+ "stats": {
+  "clips_disponibles": 10,
+  "phrases_couvertes": 10,
+  "phrases_totales": 124
+ }
+}

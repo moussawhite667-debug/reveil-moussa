@@ -7,6 +7,70 @@ const synth = window.speechSynthesis || null;
 let voices = [];
 let ready = false;
 
+/* ===========================================================
+   CLIPS ENREGISTRÉS (la vraie voix de Moussa)
+   voice/clips/*.mp3 — index dans voice/manifest.json
+   =========================================================== */
+const CLIP_DIR = 'voice/clips/';
+let clipIndex = null;          // { phrases: {texte: id}, adresses: {id: {n0,n1}}, quiz: {question: id}, ... }
+let clipReady = false;
+let currentClip = null;        // HTMLAudioElement en cours
+
+export function setClipIndex(idx) {
+  clipIndex = idx || null;
+  clipReady = !!(clipIndex && idx.phrases);
+}
+
+/** normalise une phrase pour la retrouver dans l'index */
+function key(text) {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** joue les clips d'un tableau d'identifiants, l'un après l'autre */
+function playChain(ids, o = {}) {
+  stopClip();
+  const list = ids.filter(Boolean);
+  if (!list.length) return false;
+  let i = 0;
+  const next = () => {
+    if (i >= list.length) { currentClip = null; o.onEnd && o.onEnd(); return; }
+    const a = new Audio(CLIP_DIR + list[i++] + '.mp3');
+    a.preload = 'auto';
+    a.volume = 1;
+    currentClip = a;
+    const fail = () => {
+      // un clip manquant ne doit jamais bloquer la sonnerie
+      currentClip = null;
+      o.onEnd && o.onEnd();
+    };
+    a.onended = next;
+    a.onerror = fail;
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(fail);
+  };
+  next();
+  return true;
+}
+
+function stopClip() {
+  if (currentClip) {
+    try { currentClip.pause(); } catch (e) {}
+    try { currentClip.src = ''; } catch (e) {}
+    currentClip = null;
+  }
+}
+
+/** le texte a-t-il un clip enregistré ? */
+export function hasClip(text) { return !!(clipIndex && clipIndex.phrases && clipIndex.phrases[key(text)]); }
+
+export function clipCount() {
+  return clipIndex && clipIndex.phrases ? Object.keys(clipIndex.phrases).length : 0;
+}
+
 /* Voix masculines françaises, des plus « autoritaires » aux plus neutres */
 const MALE_FR = [
   'thomas', 'daniel', 'gilles', 'paul', 'henri', 'albert', 'male', 'homme',
@@ -85,7 +149,19 @@ function profile(kind, settings) {
  */
 export function say(text, o = {}) {
   if (!text) return;
-  if (o.voice === 'text' || !synth) { o.onEnd && setTimeout(o.onEnd, 900); return; }
+  if (o.voice === 'text') { o.onEnd && setTimeout(o.onEnd, 900); return; }
+
+  // 1) la vraie voix enregistrée
+  if (o.clips !== false && clipReady) {
+    const id = clipIndex.phrases[key(text)];
+    if (id) {
+      if (o.duck !== false) Sound.duck(1400 + text.length * 45);
+      if (playChain([].concat(id), o)) return;
+    }
+  }
+
+  // 2) secours : la voix du téléphone
+  if (!synth) { o.onEnd && setTimeout(o.onEnd, 900); return; }
 
   if (o.interrupt !== false) { try { synth.cancel(); } catch (e) {} }
   if (o.duck !== false) Sound.duck(1400 + text.length * 45);
@@ -109,9 +185,46 @@ export function say(text, o = {}) {
 }
 
 export function stop() {
+  stopClip();
   if (!synth) return;
   try { synth.cancel(); } catch (e) {}
 }
+
+/** joue un clip précis (numéro de question, chiffre, mot…) */
+export function sayClip(ids, o = {}) {
+  if (!clipReady) return false;
+  return playChain([].concat(ids), o);
+}
+
+/** dit un mot isolé (chiffre, opérateur) s'il a un clip, sinon false */
+export function sayWord(word, o = {}) {
+  if (!clipReady || !clipIndex.mots) return false;
+  const id = clipIndex.mots[key(word)];
+  if (!id) return false;
+  return playChain([id], o);
+}
+
+/** dit une suite de mots ; renvoie false dès qu'un mot manque */
+export function sayWords(words, o = {}) {
+  if (!clipReady || !clipIndex.mots) return false;
+  const ids = [];
+  for (const w of words) {
+    const id = clipIndex.mots[key(w)];
+    if (!id) return false;
+    ids.push(id);
+  }
+  return playChain(ids, o);
+}
+
+/** adresse d'une question de calcul : clips n000 + chiffres */
+export function sayAddress(addr, o = {}) {
+  if (!clipIndex || !clipIndex.adresses) return false;
+  const set = clipIndex.adresses[addr];
+  if (!set) return false;
+  return playChain([].concat(set), o);
+}
+
+export function indexOf() { return clipIndex; }
 
 /** courte phrase d'ambiance avant la question, façon « autorité » */
 export function sayWithGong(text, o = {}) {

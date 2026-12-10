@@ -130,7 +130,8 @@ function showChallenge() {
   el.bubble.classList.remove('shake');
   el.hint.textContent = ch.hint || '';
   el.zone.innerHTML = '';
-  el.q.textContent = ch.type === 'task' ? 'Coche ce que tu as vraiment fait.' : ch.q;
+  el.q.textContent = ch.type === 'task' ? 'Coche ce que tu as vraiment fait.'
+    : (ch.maskedQ || ch.q);
 
   startCountdown(ch);
   speakQuestion(ch);
@@ -140,6 +141,13 @@ function showChallenge() {
 function speakQuestion(ch) {
   const st = Store.get();
   if (S.alarm.voice === 'text') return;
+
+  // calcul mental : on parle les nombres, la réponse ne doit pas être lisible
+  if (ch.type === 'math' && ch.speak) {
+    const words = ch.speak();
+    if (Voice.sayWords(words, { duck: true })) return;
+  }
+
   let line = ch.q;
   if (ch.type === 'task') line = 'Défi suivant. ' + ch.q + '. Fais-le vraiment.';
   if (ch.type === 'stroop') line = 'Attention. Dis-moi la couleur de l\'encre, pas le mot.';

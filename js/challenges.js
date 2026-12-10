@@ -3,6 +3,8 @@
    17 catégories · 5 niveaux · chronomètre · pénalités
    =========================================================== */
 
+const OPS_WORDS = { '+': 'plus', '\u2212': 'moins', '\u00d7': 'fois', '\u00f7': 'divisé par', '%': 'pour cent' };
+
 export const DIFFICULTIES = {
   1: { name: 'Facile',     timer: 0,  penalty: 0, extra: 0, hint: 'Sans chrono, erreurs gratuites' },
   2: { name: 'Normal',     timer: 0,  penalty: 0, extra: 0, hint: 'Sans chrono' },
@@ -190,9 +192,18 @@ export function mathChallenge(diff = 2) {
     const base = (2 + rnd(9)) * 20; res = Math.round(base * pct / 100); a = base; b = pct;
     q = `Combien font ${pct} % de ${base} ?`;
   }
+  // version parlée : la voix énonce les nombres, l'écran les masque
+  const speak = () => {
+    if (op === '%') return ['Combien font', String(b), 'pour cent de', String(a)];
+    return ['Combien font', String(a), OPS_WORDS[op], String(b)];
+  };
   return {
     type: 'math', category: 'math',
     q: q || `Combien font ${a} ${op} ${b} ?`,
+    maskedQ: op === '%'
+      ? `Combien font ${b} % de ${'•'.repeat(String(a).length)} ?`
+      : `Combien font ${'•'.repeat(String(a).length)} ${op} ${'•'.repeat(String(b).length)} ?`,
+    speak,
     answer: String(res)
   };
 }

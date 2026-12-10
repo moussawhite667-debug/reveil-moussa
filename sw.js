@@ -11,7 +11,7 @@ const RUNTIME = `${VERSION}-runtime`;
 const PRECACHE = [
   './',
   './index.html',
-  './manifest.webmanifest',
+  './manifest.webmanifest', './voice/manifest.json',
   './css/styles.css',
   './js/app.js',
   './js/store.js',

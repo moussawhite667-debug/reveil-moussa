@@ -45,6 +45,12 @@ async function boot() {
 
   await Promise.race([Voice.loadVoices(), new Promise(r => setTimeout(r, 700))]);
 
+  // la vraie voix de Moussa : clips enregistrés (voice/manifest.json)
+  try {
+    const res = await fetch('voice/manifest.json', { cache: 'force-cache' });
+    if (res.ok) Voice.setClipIndex(await res.json());
+  } catch (e) { /* pas de clips : la voix du téléphone prend le relais */ }
+
   bindNav();
   bindAlarms();
   bindEditor();
@@ -593,6 +599,8 @@ function bindSettings() {
   };
   $('#s-test-voice').onclick = async () => {
     await Sound.unlock();
+    // extrait de la vraie voix, avec repli sur la phrase de démonstration
+    if (Voice.sayClip(['n003'], { duck: false })) return;
     Voice.say('Moussa. Debout. C\'est moi qui commande le matin.', {
       voice: 'deep', settings: Store.get().settings, duck: false
     });
