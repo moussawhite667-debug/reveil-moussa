@@ -21,7 +21,17 @@
   "c est le lit qui parle": "n016",
   "meme endormi tu fais mieux": "n017",
   "bien": "n018",
-  "voila": "n019"
+  "voila": "n019",
+  "me lever": "t00",
+  "boire un grand verre d eau": "t01",
+  "me brosser les dents": "t02",
+  "ouvrir les rideaux": "t03",
+  "faire 10 etirements": "t04",
+  "poser le telephone loin du lit": "t05",
+  "me laver le visage a l eau froide": "t06",
+  "faire mon lit": "t07",
+  "mettre mes chaussures": "t08",
+  "ouvrir la fenetre et respirer 3 fois": "t09"
  },
  "mots": {
   "zero": "d0",
@@ -48,8 +58,8 @@
   "9": "d9"
  },
  "stats": {
-  "clips_disponibles": 30,
-  "phrases_couvertes": 20,
-  "phrases_totales": 124
+  "clips_disponibles": 40,
+  "phrases_couvertes": 30,
+  "phrases_totales": 156
  }
 }

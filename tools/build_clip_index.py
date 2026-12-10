@@ -40,6 +40,12 @@ def collect():
         for raw in re.findall(r"'((?:[^'\\]|\\.)*)'", m.group(1)):
             out.append((key(raw.replace("\\'", "'")), 'lines'))
 
+    # tâches du matin (DEFAULT_TASKS dans store.js)
+    mt = re.search(r'export const DEFAULT_TASKS = \[(.*?)\n\];', store, re.S)
+    if mt:
+        for raw in re.findall(r"'((?:[^'\\]|\\.)*)'", mt.group(1)):
+            out.append((key(raw.replace("\\'", "'")), 'tasks'))
+
     # questions de culture générale
     for q in js_array('js/challenges.js',
                       r"\{ q: '((?:[^'\\]|\\.)*)', a: '(?:[^'\\]|\\.)*', lvl: \d \}"):

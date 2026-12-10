@@ -18,5 +18,20 @@
  "C'est le lit qui parle.": "n016",
  "Même endormi tu fais mieux.": "n017",
  "Bien.": "n018",
- "Voilà.": "n019"
+ "Voilà.": "n019",
+ "Me lever": "t00",
+ "Boire un grand verre d'eau": "t01",
+ "Me brosser les dents": "t02",
+ "Ouvrir les rideaux": "t03",
+ "Faire 10 étirements": "t04",
+ "Poser le téléphone loin du lit": "t05",
+ "Me laver le visage à l'eau froide": "t06",
+ "Faire mon lit": "t07",
+ "Mettre mes chaussures": "t08",
+ "Ouvrir la fenêtre et respirer 3 fois": "t09",
+ "plus": "op-plus",
+ "moins": "op-moins",
+ "fois": "op-fois",
+ "divisé par": "op-divise",
+ "pour cent": "op-pourcent"
 }
