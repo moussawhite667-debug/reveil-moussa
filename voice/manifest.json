@@ -23,9 +23,20 @@
   "bien": "n018",
   "voila": "n019"
  },
- "mots": {},
+ "mots": {
+  "zero": "d0",
+  "un": "d1",
+  "deux": "d2",
+  "trois": "d3",
+  "quatre": "d4",
+  "cinq": "d5",
+  "six": "d6",
+  "sept": "d7",
+  "huit": "d8",
+  "neuf": "d9"
+ },
  "stats": {
-  "clips_disponibles": 20,
+  "clips_disponibles": 30,
   "phrases_couvertes": 20,
   "phrases_totales": 124
  }
