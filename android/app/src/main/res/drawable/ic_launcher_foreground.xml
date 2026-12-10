@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- anneau du réveil -->
+    <path android:strokeColor="#FF2E54" android:strokeWidth="6"
+        android:pathData="M54,32a22,22 0 1,0 0.001,0z" android:fillColor="#00000000"/>
+    <!-- aiguilles -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M54,54 L54,40" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M54,54 L66,62" />
+    <!-- cloches -->
+    <path android:fillColor="#8C0C22" android:strokeColor="#FF2E54" android:strokeWidth="2"
+        android:pathData="M34,30a7,7 0 1,0 0.001,0z" />
+    <path android:fillColor="#8C0C22" android:strokeColor="#FF2E54" android:strokeWidth="2"
+        android:pathData="M74,30a7,7 0 1,0 0.001,0z" />
+    <!-- pieds -->
+    <path android:strokeColor="#E6E6F0" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M42,78 L38,86" />
+    <path android:strokeColor="#E6E6F0" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M66,78 L70,86" />
+</vector>

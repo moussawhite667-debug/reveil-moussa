@@ -1,0 +1,63 @@
+package com.moussa.reveil;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Build;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+
+/** Réglages communs aux deux WebView (app + écran d'alarme). */
+public class WebViewSetup {
+
+    public static void apply(WebView web, Activity activity) {
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(true);
+        s.setMediaPlaybackRequiresUserGesture(false);   // indispensable pour que le son démarre seul
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setSupportZoom(false);
+        s.setTextZoom(100);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        }
+
+        // autorise le micro pour les défis « dis-le à voix haute »
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    request.grant(request.getResources());
+                }
+            }
+        });
+
+        web.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url.startsWith("file://")) return false;
+                try {
+                    activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Exception ignored) { }
+                return true;
+            }
+        });
+
+        // pont Javascript ↔ Android
+        web.addJavascriptInterface(new NativeBridge(activity, web), "Native");
+
+        // le son de l'alarme passe par le canal « alarme », pas par le mode silencieux
+        try {
+            activity.setVolumeControlStream(AudioManager.STREAM_ALARM);
+        } catch (Exception ignored) { }
+    }
+}

@@ -1,0 +1,718 @@
+/* ===========================================================
+   ring.js — l'écran d'alarme : défis, chrono, pénalités
+   =========================================================== */
+import * as Store from './store.js';
+import * as Sound from './sound.js';
+import * as Voice from './voice.js';
+import * as Ch from './challenges.js';
+import * as Notify from './notify.js';
+
+const $ = s => document.querySelector(s);
+
+let S = null;             // session
+let motionHandler = null;
+let tickTimer = null;
+let snoozeTimer = null;
+let countdownTimer = null;
+let onFinished = null;
+
+const el = {};
+function bind() {
+  if (el.ring) return;
+  el.ring = $('#ring');
+  el.label = $('#ring-label');
+  el.clock = $('#ring-clock');
+  el.avatar = $('#ring-avatar');
+  el.progress = $('#ring-progress');
+  el.status = $('#ring-status');
+  el.bubble = $('#ring-bubble');
+  el.q = $('#ring-q');
+  el.hint = $('#ring-hint');
+  el.zone = $('#ring-zone');
+  el.foot = $('#ring-foot');
+  el.snooze = $('#ring-snooze');
+  el.quit = $('#ring-quit');
+  el.timer = $('#ring-timer');
+  el.timerBar = $('#ring-timer-bar');
+  el.timerText = $('#ring-timer-text');
+}
+bind();
+
+const name = () => (Store.get().name || 'Moussa').trim() || 'Moussa';
+const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+function withSass(t) {
+  const st = Store.get();
+  return st.settings.sass ? t + ' ' + Ch.pick(Store.LINES.sass) + '.' : t;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ===========================================================
+   DÉMARRAGE
+   =========================================================== */
+export async function start(alarm, cb) {
+  const st = Store.get();
+  onFinished = cb || null;
+  if (S) end(false);
+
+  const list = Ch.build(alarm, st);
+  S = {
+    alarm, list, index: 0, snoozes: 0, startedAt: Date.now(),
+    volume: st.settings.volume, resolved: 0, errors: 0,
+    diff: alarm.difficulty || 2,
+    strict: !!st.settings.strictMode || alarm.snoozeMax === 0,
+    penalties: st.settings.penalties !== false,
+    currentStart: 0, locked: false
+  };
+
+  el.ring.classList.add('on');
+  document.body.classList.add('no-scroll');
+  el.label.textContent = (alarm.label || 'RÉVEIL').toUpperCase();
+  el.avatar.style.fontSize = name().length > 8 ? '22px' : '30px';
+  el.avatar.textContent = name().toUpperCase();
+
+  const maxSnooze = alarm.snoozeMax != null ? alarm.snoozeMax : 2;
+  el.snooze.classList.toggle('hidden', S.strict);
+  el.snooze.innerHTML = 'Repousser · <span id="ring-snooze-count">0</span>/' + maxSnooze;
+  el.snooze.onclick = onSnooze;
+
+  renderProgress();
+
+  await Sound.startAlarm(alarm.sound || 'soft', {
+    volume: S.volume,
+    gradual: alarm.gradualVolume !== false,
+    vibrate: alarm.vibrate !== false
+  });
+  if (st.settings.keepAwake) Notify.keepAwake(true);
+  Notify.show('Réveil Moussa — ' + (alarm.label || 'Debout'), 'Je suis là. Ouvre l\'app et relève les défis.', { tag: 'moussa-alarm' });
+
+  tickTimer = setInterval(() => {
+    if (!S) return;
+    const d = new Date();
+    el.clock.innerHTML = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') +
+      '<small>' + (S.alarm.label || 'RÉVEIL').toUpperCase() + '</small>';
+  }, 5000);
+  const d0 = new Date();
+  el.clock.innerHTML = String(d0.getHours()).padStart(2, '0') + ':' + String(d0.getMinutes()).padStart(2, '0') +
+    '<small>' + (alarm.label || 'RÉVEIL').toUpperCase() + '</small>';
+
+  Sound.gong();
+  const intro = Ch.pick(Store.LINES.wake).replace('Moussa', name());
+  el.q.textContent = intro;
+  setTimeout(() => {
+    if (!S) return;
+    Voice.say(intro, { voice: alarm.voice, settings: st.settings, duck: false });
+  }, 850);
+
+  setTimeout(() => { if (S) showChallenge(); }, 2600);
+}
+
+function renderProgress() {
+  el.progress.innerHTML = S.list.map((_, i) =>
+    '<i class="' + (i < S.index ? 'done' : i === S.index ? 'cur' : '') + '"></i>').join('');
+  el.status.textContent = 'Défi ' + Math.min(S.index + 1, S.list.length) + ' sur ' + S.list.length +
+    (S.snoozes ? ' · reporté ' + S.snoozes + '×' : '') +
+    (S.errors ? ' · ' + S.errors + ' erreur' + (S.errors > 1 ? 's' : '') : '');
+}
+
+/* ===========================================================
+   AFFICHAGE
+   =========================================================== */
+function showChallenge() {
+  if (!S) return;
+  const ch = S.list[S.index];
+  if (!ch) return finish();
+  S.currentStart = Date.now();
+  S.locked = false;
+
+  renderProgress();
+  el.bubble.classList.remove('shake');
+  el.hint.textContent = ch.hint || '';
+  el.zone.innerHTML = '';
+  el.q.textContent = ch.type === 'task' ? 'Coche ce que tu as vraiment fait.' : ch.q;
+
+  startCountdown(ch);
+  speakQuestion(ch);
+  buildUI(ch);
+}
+
+function speakQuestion(ch) {
+  const st = Store.get();
+  if (S.alarm.voice === 'text') return;
+  let line = ch.q;
+  if (ch.type === 'task') line = 'Défi suivant. ' + ch.q + '. Fais-le vraiment.';
+  if (ch.type === 'stroop') line = 'Attention. Dis-moi la couleur de l\'encre, pas le mot.';
+  if (ch.type === 'words') line = ch.q;
+  Voice.say(line, { voice: S.alarm.voice, settings: st.settings });
+}
+
+/* ---------- chronomètre ---------- */
+function startCountdown(ch) {
+  stopCountdown();
+  const total = ch.time || 0;
+  if (!total) { el.timer.classList.add('hidden'); return; }
+  el.timer.classList.remove('hidden');
+  let left = total * 1000;
+  const started = Date.now();
+  const step = 100;
+  el.timerBar.style.width = '100%';
+  el.timer.classList.remove('danger');
+  el.timerText.textContent = Math.ceil(left / 1000) + ' s';
+  countdownTimer = setInterval(() => {
+    if (!S || S.locked) return;
+    left = total * 1000 - (Date.now() - started);
+    if (left <= 0) {
+      stopCountdown();
+      onTimeout();
+      return;
+    }
+    el.timerText.textContent = Math.ceil(left / 1000) + ' s';
+    el.timerBar.style.width = Math.max(0, (left / (total * 1000)) * 100) + '%';
+    el.timer.classList.toggle('danger', left < total * 330);
+    if (left < 4000 && Math.abs(left % 1000) < 110) Sound.beep(880, 0.05, 'square', 0.2);
+  }, step);
+}
+function stopCountdown() {
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+}
+
+function onTimeout() {
+  if (!S || S.locked) return;
+  Sound.ui.bad();
+  vibrate([120, 80, 120]);
+  el.bubble.classList.add('shake');
+  setTimeout(() => el.bubble.classList.remove('shake'), 360);
+  S.errors++;
+  const line = withSass('Trop lent.');
+  el.hint.textContent = line;
+  Voice.say(line, { voice: S.alarm.voice, settings: Store.get().settings });
+  // pénalité : on ajoute des défis et on recommence le chrono
+  addPenalty();
+  S.currentStart = Date.now();
+  startCountdown(S.list[S.index]);
+  renderProgress();
+}
+
+/* ---------- pénalités ---------- */
+function addPenalty() {
+  if (!S.penalties) return;
+  const D = Ch.DIFFICULTIES[S.diff] || { penalty: 0 };
+  const n = D.penalty || 0;
+  if (!n) return;
+  const st = Store.get();
+  for (let i = 0; i < n; i++) {
+    const c = Ch.penaltyChallenge(S.alarm, st, S.list[S.index]);
+    if (c) {
+      c.time = D.timer;
+      S.list.splice(Math.min(S.list.length, S.index + 1 + i), 0, c);
+    }
+  }
+  renderProgress();
+  Sound.ui.bad();
+}
+
+/* ---------- validation ---------- */
+function good() {
+  if (!S || S.locked) return;
+  S.locked = true;
+  stopCountdown();
+  Sound.ui.ok(); vibrate(45);
+  const st = Store.get();
+  st.stats.totalChallenges++;
+  Store.save();
+  S.resolved++;
+  S.index++;
+  setTimeout(() => {
+    if (!S) return;
+    if (S.index >= S.list.length) finish();
+    else showChallenge();
+  }, 290);
+}
+
+function bad(msg, keepAnswer) {
+  if (!S) return;
+  S.errors++;
+  Sound.ui.bad(); vibrate([80, 60, 80]);
+  el.bubble.classList.add('shake');
+  setTimeout(() => el.bubble.classList.remove('shake'), 360);
+  const st = Store.get();
+  const line = withSass(msg || Ch.pick(Store.LINES.wrong));
+  el.hint.textContent = line;
+  Voice.say(line, { voice: S.alarm.voice, settings: st.settings });
+  if (!keepAnswer) {
+    const inp = el.zone.querySelector('input.answer');
+    if (inp) { inp.value = ''; try { inp.focus(); } catch (e) {} }
+  }
+  addPenalty();
+  renderProgress();
+  // le chrono repart pour laisser une chance
+  if (S.list[S.index] && S.list[S.index].time) {
+    S.currentStart = Date.now();
+    startCountdown(S.list[S.index]);
+  }
+}
+
+/* ===========================================================
+   INTERFACES
+   =========================================================== */
+function buildUI(ch) {
+  switch (ch.type) {
+    case 'math': case 'text': return uiText(ch);
+    case 'mc': return uiChoice(ch);
+    case 'memory': return uiMemoryCode(ch);
+    case 'words': return uiWords(ch);
+    case 'cats': return uiCats(ch);
+    case 'sequence': return uiSequence(ch);
+    case 'clock': return uiClock(ch);
+    case 'speak': return uiSpeak(ch);
+    case 'shake': return uiShake(ch);
+    case 'order': return uiOrder(ch);
+    case 'task': return uiTask(ch);
+    default: return uiText(ch);
+  }
+}
+
+function uiText(ch) {
+  const big = ch.category === 'spelling' ? ch.big : null;
+  el.zone.innerHTML =
+    (big ? '<p class="small muted center" style="margin-bottom:10px">' + escapeHtml(big) + '</p>' : '') +
+    '<input class="answer" id="ring-answer" ' +
+    (ch.type === 'math' ? 'inputmode="decimal"' : 'inputmode="text"') +
+    ' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ' +
+    'placeholder="' + (ch.type === 'math' ? 'Ta réponse' : 'Écris ta réponse') + '">' +
+    '<button class="btn primary" id="ring-ok" style="margin-top:10px">Valider</button>';
+  const inp = $('#ring-answer');
+  setTimeout(() => { try { inp.focus(); } catch (e) {} }, 240);
+  const check = () => {
+    if (!inp.value.trim()) return;
+    if (verify(ch, inp.value)) good(); else bad(null);
+  };
+  $('#ring-ok').onclick = check;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
+}
+
+function verify(ch, raw) {
+  const val = Ch.normalize(raw);
+  const target = Ch.normalize(ch.answer);
+  if (!val) return false;
+  if (ch.type === 'math' || ch.category === 'math' || ch.category === 'logic' || ch.category === 'count') {
+    const nv = parseFloat(String(raw).replace(',', '.').replace(/[^\d.\-]/g, ''));
+    const nt = parseFloat(String(ch.answer).replace(',', '.').replace(/[^\d.\-]/g, ''));
+    return (!isNaN(nv) && !isNaN(nt) && nv === nt) || val === target;
+  }
+  if (val === target) return true;
+  const strip = v => v.replace(/^(le |la |les |l |un |une |des |the |to )/, '');
+  if (strip(val) === strip(target)) return true;
+  return target.length > 4 && val.includes(target);
+}
+
+function uiChoice(ch) {
+  if (ch.type === 'mc' && ch.word) {
+    el.q.innerHTML = '<span style="color:' + ch.ink + ';font-size:34px;font-weight:900;letter-spacing:.02em">' +
+      escapeHtml(ch.word) + '</span>';
+  }
+  ch.options.forEach(o => {
+    const b = document.createElement('button');
+    b.className = 'opt';
+    b.textContent = o;
+    b.onclick = () => {
+      if (Ch.normalize(o) === Ch.normalize(ch.answer)) { b.classList.add('good'); setTimeout(good, 220); }
+      else { b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 700); bad(null); }
+    };
+    el.zone.appendChild(b);
+  });
+}
+
+function uiMemoryCode(ch) {
+  el.zone.innerHTML =
+    '<p class="small muted center" style="margin-bottom:6px">Retiens ce code…</p>' +
+    '<div class="big mono" id="ring-code" style="font-size:' + (ch.answer.length > 6 ? '40px' : '52px') + '">' + ch.answer + '</div>' +
+    '<input class="answer" id="ring-answer" inputmode="numeric" placeholder="Recopie le code" readonly style="margin-top:14px;opacity:.4">' +
+    '<button class="btn primary" id="ring-ok" style="margin-top:10px" disabled>Valider</button>';
+  const inp = $('#ring-answer'), ok = $('#ring-ok');
+  setTimeout(() => {
+    if (!S) return;
+    const c = $('#ring-code');
+    if (c) c.textContent = '•'.repeat(ch.answer.length);
+    inp.readOnly = false; inp.style.opacity = '1'; ok.disabled = false;
+    try { inp.focus(); } catch (e) {}
+  }, ch.showMs || 1800);
+  const check = () => {
+    if (inp.value.replace(/\s/g, '') === ch.answer) good();
+    else bad('Ce n\'était pas ça.');
+  };
+  ok.onclick = check;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
+}
+
+function uiWords(ch) {
+  el.zone.innerHTML =
+    '<p class="small muted center" style="margin-bottom:8px">Retiens ces mots…</p>' +
+    '<div id="ring-words" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">' +
+    ch.answer.map(w => '<span class="tag" style="font-size:15px;padding:8px 13px">' + escapeHtml(w) + '</span>').join('') +
+    '</div>' +
+    '<input class="answer" id="ring-answer" placeholder="Les mots, séparés par un espace" readonly style="margin-top:14px;opacity:.4">' +
+    '<button class="btn primary" id="ring-ok" style="margin-top:10px" disabled>Valider</button>';
+  const inp = $('#ring-answer'), ok = $('#ring-ok');
+  setTimeout(() => {
+    if (!S) return;
+    const w = $('#ring-words');
+    if (w) w.innerHTML = '<span class="small muted">…</span>';
+    inp.readOnly = false; inp.style.opacity = '1'; ok.disabled = false;
+    try { inp.focus(); } catch (e) {}
+  }, ch.showMs || 2200);
+  const check = () => {
+    const got = Ch.normalize(inp.value).split(' ').filter(Boolean);
+    const want = ch.answer.map(w => Ch.normalize(w));
+    const okAll = want.every(w => got.includes(w)) && got.length >= want.length;
+    if (okAll) good(); else bad('Il manque des mots.');
+  };
+  ok.onclick = check;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
+}
+
+function uiCats(ch) {
+  el.zone.innerHTML = '<p class="small muted center" style="margin-bottom:8px">Repère où sont les chats.</p>' +
+    '<div class="memgrid" id="ring-grid">' +
+    ch.answer.map((_, i) => '<button data-i="' + i + '"></button>').join('') + '</div>';
+  const btns = [...el.zone.querySelectorAll('#ring-grid button')];
+  btns.forEach((b, i) => { if (ch.answer[i]) b.textContent = '🐱'; });
+  setTimeout(() => { if (S) btns.forEach(b => { if (!b.dataset.open) b.textContent = ''; }); }, ch.showMs || 1600);
+
+  let found = 0, errors = 0;
+  const total = ch.answer.filter(Boolean).length;
+  btns.forEach((b, i) => {
+    b.onclick = () => {
+      if (b.dataset.open) return;
+      b.dataset.open = '1';
+      if (ch.answer[i]) {
+        b.textContent = '🐱'; b.classList.add('hit'); Sound.ui.step(); found++;
+        if (found === total) setTimeout(good, 200);
+      } else {
+        b.textContent = '💤'; b.classList.add('miss'); Sound.ui.bad(); errors++;
+        setTimeout(() => { b.textContent = ''; b.classList.remove('miss'); delete b.dataset.open; }, 620);
+        if (errors === 2) bad('Tu t\'es perdu.');
+      }
+    };
+  });
+}
+
+function uiSequence(ch) {
+  const seq = ch.answer;
+  const speed = ch.speed || 460;
+  el.zone.innerHTML =
+    '<p class="small muted center" style="margin-bottom:8px">Observe…</p>' +
+    '<div class="dots" id="ring-dots">' + [1, 2, 3, 4].map(() => '<b></b>').join('') + '</div>' +
+    '<div class="memgrid" id="ring-seq" style="margin-top:14px">' +
+    [1, 2, 3, 4].map(n => '<button data-n="' + n + '">' + n + '</button>').join('') + '</div>';
+  const dots = [...el.zone.querySelectorAll('#ring-dots b')];
+  const btns = [...el.zone.querySelectorAll('#ring-seq button')];
+  btns.forEach(b => b.style.opacity = '.45');
+
+  function demo() {
+    dots.forEach(d => d.classList.remove('on'));
+    seq.forEach((n, k) => {
+      setTimeout(() => {
+        if (!S) return;
+        const d = dots[n - 1];
+        d.classList.add('on');
+        Sound.beep(420 + n * 130, 0.13, 'sine', 0.35);
+        setTimeout(() => d.classList.remove('on'), speed * 0.66);
+      }, 340 + k * speed);
+    });
+    setTimeout(() => { if (S) btns.forEach(b => b.style.opacity = '1'); }, 340 + seq.length * speed);
+  }
+  let idx = 0;
+  setTimeout(demo, 260);
+
+  btns.forEach(b => {
+    b.onclick = () => {
+      const n = +b.dataset.n;
+      if (n === seq[idx]) {
+        b.classList.add('hit'); Sound.beep(520 + n * 140, 0.1, 'sine', 0.3);
+        setTimeout(() => b.classList.remove('hit'), 190);
+        idx++;
+        if (idx >= seq.length) setTimeout(good, 180);
+      } else {
+        b.classList.add('miss');
+        setTimeout(() => b.classList.remove('miss'), 250);
+        bad('Séquence ratée.');
+        idx = 0;
+        setTimeout(() => { if (S) demo(); }, 900);
+      }
+    };
+  });
+}
+
+function uiOrder(ch) {
+  const chosen = [];
+  el.zone.innerHTML = '<p class="small muted center" style="margin-bottom:10px">Du plus petit au plus grand.</p>' +
+    '<div class="dialgrid" id="ring-order">' +
+    ch.numbers.map(n => '<button data-n="' + n + '">' + n + '</button>').join('') + '</div>' +
+    '<p class="center small muted" id="ring-order-state" style="margin-top:10px">—</p>';
+  const state = $('#ring-order-state');
+  el.zone.querySelectorAll('#ring-order button').forEach(b => {
+    b.onclick = () => {
+      if (b.disabled) return;
+      b.disabled = true;
+      b.style.opacity = '.35';
+      chosen.push(+b.dataset.n);
+      state.textContent = chosen.join(' · ');
+      Sound.ui.tap();
+      if (chosen.length === ch.answer.length) {
+        const ok = chosen.every((v, i) => v === ch.answer[i]);
+        if (ok) good();
+        else {
+          bad('Mauvais ordre.');
+          setTimeout(() => {
+            chosen.length = 0;
+            el.zone.querySelectorAll('#ring-order button').forEach(x => { x.disabled = false; x.style.opacity = '1'; });
+            if (state) state.textContent = '—';
+          }, 500);
+        }
+      }
+    };
+  });
+}
+
+function uiClock(ch) {
+  const steps = ch.steps || [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+  el.zone.innerHTML =
+    '<div class="clockq" id="ring-cq">-- : --</div>' +
+    '<p class="small muted center" style="margin:6px 0 10px">Fais défiler les heures et les minutes.</p>' +
+    '<div class="dialrow">' +
+    '<select id="ring-h">' + Array.from({ length: 24 }, (_, i) =>
+      '<option value="' + i + '">' + String(i).padStart(2, '0') + ' h</option>').join('') + '</select>' +
+    '<select id="ring-m">' + steps.map(i =>
+      '<option value="' + i + '">' + String(i).padStart(2, '0') + '</option>').join('') + '</select>' +
+    '</div>' +
+    '<button class="btn primary" id="ring-ok" style="margin-top:12px">Valider</button>';
+  const h = $('#ring-h'), m = $('#ring-m');
+  const upd = () => {
+    $('#ring-cq').textContent = String(+h.value).padStart(2, '0') + ' : ' + String(+m.value).padStart(2, '0');
+  };
+  h.onchange = upd; m.onchange = upd; upd();
+  $('#ring-ok').onclick = () => {
+    const target = ch.h * 60 + ch.m;
+    const got = (+h.value) * 60 + (+m.value);
+    if (Math.abs(target - got) <= 3) good(); else bad('Ce n\'est pas l\'heure.');
+  };
+}
+
+function uiSpeak(ch) {
+  el.zone.innerHTML =
+    '<button class="tapzone" id="ring-say">🎙 DIS-LE<br><span style="font-size:13px;font-weight:600;opacity:.7">Appuie puis parle</span></button>' +
+    '<p class="small muted center" id="ring-mic" style="margin:10px 0 0">Le micro est optionnel.</p>' +
+    '<button class="btn" id="ring-say-ok" style="margin-top:10px">Je l\'ai dit — valider</button>';
+  const btn = $('#ring-say'), info = $('#ring-mic'), manual = $('#ring-say-ok');
+  manual.onclick = () => good();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    info.textContent = 'Reconnaissance vocale indisponible ici : dis-le fort et valide.';
+    btn.onclick = () => { info.textContent = 'Bien. Valide en dessous.'; };
+    return;
+  }
+  let rec = null;
+  btn.onclick = () => {
+    if (rec) { try { rec.abort(); } catch (e) {} }
+    try { rec = new SR(); } catch (e) { info.textContent = 'Micro indisponible.'; return; }
+    rec.lang = 'fr-FR'; rec.interimResults = false; rec.maxAlternatives = 3;
+    info.textContent = 'Je t\'écoute…';
+    Sound.duck(5000);
+    let done = false;
+    const fallback = setTimeout(() => {
+      if (done) return;
+      done = true;
+      info.textContent = 'Je n\'ai rien entendu : valide à la main.';
+      try { rec.abort(); } catch (e) {}
+    }, 6500);
+    rec.onresult = e => {
+      done = true; clearTimeout(fallback);
+      const said = [...e.results[0]].map(x => Ch.normalize(x.transcript)).join(' ');
+      info.textContent = '« ' + said + ' »';
+      const target = Ch.normalize(ch.answer);
+      if (said.includes(target) || target.includes(said.split(' ')[0] || '')) good();
+      else bad('Je n\'ai pas entendu ça.', true);
+    };
+    rec.onerror = () => { done = true; clearTimeout(fallback); info.textContent = 'Micro refusé : valide en dessous.'; };
+    rec.onend = () => clearTimeout(fallback);
+    try { rec.start(); } catch (e) { info.textContent = 'Micro indisponible : valide en dessous.'; }
+  };
+}
+
+function uiShake(ch) {
+  const target = +ch.answer;
+  let count = 0;
+  el.zone.innerHTML =
+    '<div class="stage"><div class="big" id="ring-shake">0</div>' +
+    '<p class="small muted" style="margin:0">sur ' + target + '</p>' +
+    '<div class="bar"><i id="ring-bar"></i></div>' +
+    '<p class="small muted" style="margin:8px 0 0">Secoue le téléphone, ou tape.</p>' +
+    '<button class="tapzone" id="ring-tap">TAP · TAP · TAP</button></div>';
+  const bump = () => {
+    count++;
+    Sound.ui.tap(); vibrate(26);
+    const n = $('#ring-shake'), b = $('#ring-bar');
+    if (n) n.textContent = count;
+    if (b) b.style.width = Math.min(100, (count / target) * 100) + '%';
+    if (count === target) good();
+  };
+  $('#ring-tap').onclick = bump;
+  clearMotion();
+  motionHandler = e => {
+    const a = e.accelerationIncludingGravity || {};
+    const mag = Math.abs(a.x || 0) + Math.abs(a.y || 0) + Math.abs(a.z || 0);
+    if (mag > 30) bump();
+  };
+  window.addEventListener('devicemotion', motionHandler, { passive: true });
+}
+
+function uiTask(ch) {
+  el.zone.innerHTML =
+    '<div class="taskrow" id="ring-task"><div class="cb">✓</div><span>' + escapeHtml(ch.q) + '</span></div>' +
+    '<p class="small muted center" style="margin:8px 0 12px">Coche quand c\'est vraiment fait.</p>' +
+    '<button class="btn primary" id="ring-ok" disabled style="opacity:.45">Continuer</button>';
+  const row = $('#ring-task'), ok = $('#ring-ok');
+  row.onclick = () => {
+    const done = row.classList.toggle('done');
+    ok.disabled = !done;
+    ok.style.opacity = done ? '1' : '.45';
+    Sound.ui.tap();
+  };
+  ok.onclick = () => good();
+}
+
+/* ===========================================================
+   REPORT
+   =========================================================== */
+function onSnooze() {
+  if (!S) return;
+  const st = Store.get();
+  const max = S.alarm.snoozeMax != null ? S.alarm.snoozeMax : 2;
+  if (st.settings.strictMode || max === 0 || S.snoozes >= max) {
+    bad('Pas question. Termine d\'abord.');
+    return;
+  }
+  S.snoozes++;
+  st.stats.snoozesUsed++;
+  Store.save();
+  document.querySelector('#ring-snooze-count').textContent = S.snoozes;
+  stopCountdown();
+  Sound.stopAlarm(); Voice.stop(); Sound.ticks(false);
+  clearTimeout(snoozeTimer);
+  const secs = (S.alarm.snoozeMin || 1) * 60;
+  let left = secs;
+  el.q.textContent = Ch.pick(Store.LINES.snooze);
+  el.hint.textContent = '';
+  Voice.say(el.q.textContent, { voice: S.alarm.voice, settings: st.settings, duck: false });
+  el.zone.innerHTML = '<div class="stage"><div class="big" id="ring-snz">' + left + '</div>' +
+    '<p class="small muted">secondes de répit. Pas une de plus.</p></div>';
+  const iv = setInterval(() => {
+    if (!S) { clearInterval(iv); return; }
+    left--;
+    const n = $('#ring-snz');
+    if (n) n.textContent = Math.max(0, left);
+    if (left <= 0) clearInterval(iv);
+  }, 1000);
+  snoozeTimer = setTimeout(() => {
+    if (!S) return;
+    Sound.startAlarm(S.alarm.sound || 'soft', {
+      volume: Math.min(1, st.settings.volume + 0.1), gradual: false, vibrate: S.alarm.vibrate !== false
+    });
+    Sound.gong();
+    const line = Ch.pick(Store.LINES.wake).replace('Moussa', name());
+    el.q.textContent = line;
+    Voice.say(line, { voice: S.alarm.voice, settings: st.settings, duck: false });
+    el.zone.innerHTML = '';
+    setTimeout(() => { if (S) showChallenge(); }, 2200);
+  }, secs * 1000);
+}
+
+/* ===========================================================
+   FIN
+   =========================================================== */
+function finish() {
+  if (!S) return;
+  const st = Store.get();
+  stopCountdown();
+  Sound.stopAlarm(); Sound.ticks(false); clearMotion();
+  if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  el.bubble.classList.remove('shake');
+  el.hint.textContent = '';
+  el.timer.classList.add('hidden');
+  const line = Ch.pick(Store.LINES.close).replace('Moussa', name());
+  el.q.textContent = line;
+  el.zone.innerHTML =
+    '<div class="stage"><div class="big" style="color:var(--ok)">✓</div>' +
+    '<p class="small muted center" style="margin:0">Tous les défis sont relevés' +
+    (S.errors ? ' — avec ' + S.errors + ' erreur' + (S.errors > 1 ? 's' : '') : '') + '.</p>' +
+    '<button class="btn primary" id="ring-done" style="margin-top:8px">Terminer</button></div>';
+  Sound.ui.done();
+  Voice.say(line, { voice: S.alarm.voice, settings: st.settings, duck: false });
+  el.progress.innerHTML = S.list.map(() => '<i class="done"></i>').join('');
+  el.status.textContent = 'Réveil terminé';
+
+  const now = new Date();
+  const dayKey = now.toDateString();
+  const last = st.stats.last ? new Date(st.stats.last) : null;
+  const yesterday = new Date(now); yesterday.setDate(yesterday.getDate() - 1);
+  if (!last || last.toDateString() !== dayKey) {
+    st.stats.streak = (last && last.toDateString() === yesterday.toDateString()) ? st.stats.streak + 1 : 1;
+    st.stats.bestStreak = Math.max(st.stats.bestStreak, st.stats.streak);
+  }
+  st.stats.totalWakeups++;
+  st.stats.last = now.toISOString();
+  st.stats.history.unshift({
+    t: now.toISOString(), label: S.alarm.label || 'Réveil',
+    challenges: S.list.length, snoozes: S.snoozes, errors: S.errors
+  });
+  st.stats.history = st.stats.history.slice(0, 60);
+  Store.save();
+
+  $('#ring-done').onclick = () => end(true);
+}
+
+function end(completed) {
+  stopCountdown();
+  Sound.stopAlarm(); Sound.ticks(false); Voice.stop(); clearMotion();
+  clearTimeout(snoozeTimer);
+  if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  el.ring.classList.remove('on');
+  document.body.classList.remove('no-scroll');
+  S = null;
+  Notify.keepAwake(false);
+  if (onFinished) { try { onFinished(!!completed); } catch (e) {} }
+}
+
+el.quit.onclick = () => { if (S) askQuit(); };
+
+function askQuit() {
+  stopCountdown();
+  el.q.textContent = 'Tu veux vraiment abandonner ? Les défis restants seront comptés comme non réussis.';
+  Voice.say('Tu veux vraiment abandonner ?', { voice: S.alarm.voice, settings: Store.get().settings, duck: false });
+  el.zone.innerHTML =
+    '<button class="btn danger" id="ring-abandon" style="margin-bottom:9px">Abandonner</button>' +
+    '<button class="btn" id="ring-stay">Non, je continue</button>';
+  $('#ring-abandon').onclick = () => end(false);
+  $('#ring-stay').onclick = () => showChallenge();
+}
+
+export function clearMotion() {
+  if (motionHandler) {
+    window.removeEventListener('devicemotion', motionHandler);
+    motionHandler = null;
+  }
+}
+export function isOpen() { return !!S; }
+export function current() { return S; }
+export function stopIfOpen() { if (S) end(false); }
+
+document.addEventListener('visibilitychange', () => {
+  if (!S) return;
+  if (document.visibilityState === 'visible') {
+    Sound.resume().then(() => {
+      if (S && !Sound.isPlaying()) Sound.startAlarm(S.alarm.sound || 'soft', { volume: S.volume, gradual: false });
+    });
+  }
+});

@@ -1,0 +1,195 @@
+# Réveil Moussa — v1.1 · PWA + Android
+
+L'alarme qui refuse de se couper tant que tu n'as pas relevé ses défis : **18 catégories**
+de défis, **5 niveaux** de difficulté (dont chrono et pénalités), jusqu'à **12 défis** par
+réveil, **32 tâches du matin** prêtes à l'emploi.
+Voix française **grave et imposante**, installable sur l'écran d'accueil, fonctionne **hors-ligne**.
+Et un **projet Android natif** qui sonne écran éteint, application fermée.
+
+---
+
+## 1. Ce que tu as dans le dossier
+
+```
+reveil-moussa/
+├── index.html              l'application (PWA complète)
+├── manifest.webmanifest    nom, icônes, raccourcis, couleurs
+├── sw.js                   service worker : cache hors-ligne + notifications
+├── css/styles.css          thème sombre / clair
+├── js/
+│   ├── app.js              interface, planification, PWA, pont Android
+│   ├── store.js            données, migrations, 32 tâches par défaut
+│   ├── sound.js            moteur audio (sons + synthèse de secours)
+│   ├── voice.js            la voix de Moussa (grave, lente, autoritaire)
+│   ├── challenges.js       18 catégories de défis + 5 niveaux
+│   ├── notify.js           permissions, wake lock, tâches de fond
+│   └── ring.js             l'écran d'alarme, chrono, pénalités
+├── audio/                  4 sons générés (alarme douce, forte, gong, tic-tac)
+├── icons/                  23 icônes + 7 écrans de démarrage iOS
+├── android/                projet Android Studio (APK écran éteint)
+│   └── INSTALLER-APK.md    comment compiler l'APK (3 méthodes)
+├── tools/                  icônes, sons, version unique, synchro Android
+├── build.sh                construit tout (livraison + assets Android)
+├── vercel.json             en-têtes prêts pour un hébergement
+└── livraison/              ← ce qu'il faut utiliser pour le web
+    ├── www/                 la PWA à héberger (recommandé)
+    └── reveil-moussa.html   version 1 fichier, ouvrable par double-clic
+```
+
+---
+
+## 2. L'installer sur ton téléphone
+
+### Option A — la plus simple : le fichier unique
+Envoie `livraison/reveil-moussa.html` sur ton téléphone (WhatsApp, Drive, câble USB, e-mail) et ouvre-le
+avec Chrome ou Safari. Tout est dedans : l'app fonctionne, même sans réseau.
+*Limite :* dans ce mode, il n'y a pas d'installation « vraie appli » ni de notifications.
+
+### Option B — la vraie PWA (recommandé)
+Héberge le dossier `livraison/www/` (ou la racine du projet) sur **n'importe quel hébergement HTTPS** :
+
+- **Vercel** (le plus rapide) : `npx vercel --prod` à la racine du dossier, ou glisse-dépose le
+  dossier sur vercel.com. Le fichier `vercel.json` gère déjà les en-têtes.
+- **Netlify** : glisse-dépose `livraison/www` sur app.netlify.com/drop.
+- **GitHub Pages / Cloudflare Pages** : fonctionne aussi tel quel.
+
+Puis sur le téléphone :
+1. Ouvre l'URL dans **Chrome** (Android) ou **Safari** (iPhone).
+2. Android : menu ⋮ → **« Installer l'application »**.
+   iPhone : bouton **Partager** → **« Sur l'écran d'accueil »**.
+3. L'icône du réveil apparaît. Elle s'ouvre en plein écran, sans barre d'adresse, et marche hors-ligne.
+
+> L'installation exige **HTTPS** (ou `localhost`). C'est une règle des navigateurs, pas un choix.
+
+---
+
+## 3. Le soir, avant de dormir
+
+Ce que fait une PWA, et ce qu'elle ne peut pas faire — autant le dire clairement :
+
+| | |
+|---|---|
+| ✅ Fonctionne hors-ligne | le service worker met tout en cache |
+| ✅ Se lance en plein écran | comme une appli native |
+| ✅ Notifie quand elle est en arrière-plan | si les notifications sont autorisées |
+| ✅ Tâches périodiques (Android) | `periodicSync`, quand le système l'accorde |
+| ❌ Sonner écran verrouillé, app tuée | **aucun navigateur ne l'autorise** (sécurité) |
+
+Donc, pour être réveillé à coup sûr :
+
+1. **Laisse l'app ouverte** au premier plan, téléphone **branché**.
+2. Règle l'écran pour qu'il **ne s'éteigne pas** (Android : Écran → Verrouillage auto → Jamais).
+3. Autorise les **notifications** (Réglages → Réveil en arrière-plan).
+4. Mets **une alarme système 2 minutes après**, en filet de sécurité.
+5. Volume du téléphone à fond (le mode silencieux coupe le son).
+
+Pour la version qui sonne **vraiment** écran éteint, il faut une appli Android native (APK) :
+c'est la seule voie. Le projet peut être dérivé de ce code — demande-le.
+
+---
+
+## 4. Utiliser l'app
+
+**Réveils** — appuie sur un réveil pour le modifier : heure, jours (semaine, week-end, une fois…),
+difficulté (Facile → Impossible), **nombre de défis (1 à 8)**, catégories, voix, sonnerie,
+reports autorisés, volume progressif, vibration. Le bouton **« Lancer l'alarme maintenant »**
+te montre tout de suite comment Moussa traite les dormeurs.
+
+**Défis** — **18 catégories** activables : calcul mental, culture générale (60 questions sur
+3 niveaux), code mémoire, mémoire de mots, chats cachés, séquence (le serpent), anagrammes,
+à l'envers, orthographe, traduction FR↔EN, suites logiques, **couleurs piégées (Stroop)**,
+remettre dans l'ordre, compter les lettres, lire l'heure, parler à voix haute, secouer le
+téléphone, et les **32 tâches du matin**. Plus **tes propres questions** (réponse écrite ou
+choix multiples) et **tes tâches**.
+
+**Difficulté — 5 niveaux**
+| Niveau | Chrono par défi | Pénalité à chaque erreur |
+|---|---|---|
+| Facile | — | — |
+| Normal | — | — |
+| Difficile | 30 s | — |
+| Extrême | 20 s | +1 défi bonus |
+| **Impossible** | **12 s** | **+2 défis bonus** |
+
+Le chrono s'affiche sous la forme d'une barre qui passe au rouge ; s'il tombe à zéro, c'est
+considéré comme une erreur, avec pénalité. Jusqu'à **12 défis** par réveil.
+
+**Activité** — série de matins réussis, record, nombre de défis relevés, reports utilisés,
+historique des 20 derniers réveils.
+
+**Réglages** — prénom, hauteur et débit de la voix (plus bas = plus imposant), volume,
+vannes, micro, mode strict (aucun report), écran maintenu allumé, notifications,
+surveillance de fond, thème clair/sombre, export/import de sauvegarde.
+
+Raccourcis de l'icône (appui long) : *Mes réveils*, *Nouveau réveil*, *Tester l'alarme*.
+
+---
+
+## 4 bis. La version Android (APK) — alarme écran éteint
+
+Le dossier `android/` contient un projet **Android Studio** complet :
+
+- l'alarme est programmée par `AlarmManager.setExactAndAllowWhileIdle` → elle sonne **écran éteint**,
+  **application fermée**, et **après un redémarrage** (reprogrammation automatique) ;
+- un **service de premier plan** joue la sonnerie au volume « alarme » (traverse le mode silencieux)
+  et fait vibrer en boucle ;
+- l'écran des défis s'ouvre **par-dessus le verrouillage** (`showWhenLocked`, `turnScreenOn`) ;
+- la notification propose « Repousser » et « Couper » ;
+- une **sonnerie de secours** est programmée 2 minutes plus tard ;
+- la PWA est embarquée dans les assets : les défis sont exactement les mêmes ;
+- un **pont JavaScript ↔ Android** transmet automatiquement tes réveils au système.
+
+Comment obtenir l'APK : voir **`android/INSTALLER-APK.md`** (Android Studio, ligne de commande,
+ou GitHub Actions qui produit l'APK tout seul — gratuit).
+Les 10 fichiers Java **compilent sans erreur** contre l'API Android 34.
+
+---
+
+## 5. La voix de Moussa
+
+- Elle utilise la **meilleure voix française masculine** disponible sur l'appareil.
+- Réglages par défaut : **hauteur 0,55** (grave) et **débit 0,94** (lent) → une voix d'autorité,
+  pas une voix d'assistant.
+- Avant chaque défi : un **gong grave** d'impact, la sonnerie est baissée automatiquement
+  le temps qu'il parle.
+- Le défi **« dis-le à voix haute »** utilise le micro (reconnaissance vocale), avec toujours
+  un bouton de validation manuelle en secours.
+
+Astuce : sur Android, installe une voix française supplémentaire (Paramètres → Synthèse vocale →
+Google → installer les voix) pour un rendu encore plus grave.
+
+---
+
+## 6. Régénérer / modifier
+
+```bash
+python3 tools/make_icons.py     # régénère toutes les icônes + splash
+python3 tools/make_audio.py     # régénère les 4 sons
+pip install pillow numpy        # dépendances de ces deux scripts
+
+npm install                     # esbuild (pour la version fichier unique)
+./build.sh                      # reconstruit livraison/ + assets Android
+python3 tools/sync_android.py   # copie la PWA et les sons vers android/
+python3 tools/build_icons_android.py  # icônes mipmap de l'APK
+```
+
+Tests automatisés déjà passés sur cette version : onboarding, création/édition de réveil,
+les 9 types de défis joués jusqu'au bout, statistiques, service worker, **fonctionnement hors-ligne**.
+
+---
+
+## 7. Données & vie privée
+
+Tout est stocké **sur le téléphone** (`localStorage`), aucun compte, aucun serveur, aucun pistage.
+Réglages → **Exporter** pour une sauvegarde JSON, **Importer** pour la restaurer.
+
+---
+
+## 8. Ce qui reste à faire
+
+1. **Compiler l'APK** (le projet est prêt) — `android/INSTALLER-APK.md`.
+2. **Publier sur le Play Store** : compte développeur (25 $), build `bundleRelease` signé.
+   iOS : App Store exige du natif (SwiftUI), la logique de défis est réutilisable telle quelle.
+3. **Voix humaine** : enregistrer une vraie voix grave de « Moussa » (10 phrases) donnerait
+   un réveil bien plus marquant que la synthèse vocale.
+4. **Nuage optionnel** (Supabase) : synchronisation des réveils entre appareils.

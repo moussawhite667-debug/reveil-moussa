@@ -1,0 +1,50 @@
+name: PWA (GitHub Pages)
+
+# Construit la version web compacte (texte uniquement) et la publie sur
+# GitHub Pages : une URL publique, installable comme app sur Android/iOS/desktop.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Installer esbuild
+        run: npm install --no-save --no-audit --no-fund esbuild@0.23.1
+
+      - name: Générer deploy/
+        run: python3 tools/build_deploy.py && python3 tools/build_ascii_deploy.py
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: deploy/ascii
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

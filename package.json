@@ -1,0 +1,15 @@
+{
+  "name": "reveil-moussa",
+  "version": "1.0.0",
+  "main": "sw.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "L'alarme qui refuse de se couper tant que tu n'as pas relevé ses défis : calculs, questions, mémoire, séquences, orthographe, lire l'heure, secouer le téléphone, tâches du matin. Voix française **grave et imposante**, installable sur l'écran d'accueil, fonctionne **hors-ligne**.",
+  "devDependencies": {
+    "esbuild": "^0.23.1"
+  }
+}

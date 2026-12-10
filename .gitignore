@@ -1,0 +1,12 @@
+node_modules/
+package-lock.json
+.DS_Store
+deploy/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.keystore
+*.jks
+deploy/

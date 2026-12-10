@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Réveil Moussa</title>
+
+<!-- ===== PWA ===== -->
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0a0a0f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f5f9" media="(prefers-color-scheme: light)">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Réveil Moussa : l'alarme qui refuse de se couper tant que tu n'as pas relevé ses défis.">
+
+<!-- iOS -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Réveil Moussa">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="152x152" href="./icons/icon-152.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" href="./icons/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="./icons/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="./icons/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="./icons/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)">
+
+<!-- favicon -->
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+
+<link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ================= ACCUEIL / RÉVEILS ================= -->
+  <section class="screen" id="screen-alarms">
+    <header class="row between" style="align-items:flex-start;margin-bottom:14px">
+      <div>
+        <h1>Réveil <span class="brand">Moussa</span></h1>
+        <div class="small muted" id="next-info">—</div>
+      </div>
+      <div class="row" style="gap:6px">
+        <div class="stat" style="padding:9px 12px">
+          <b id="streak-badge" style="font-size:17px">0</b>
+          <span style="font-size:9px">série</span>
+        </div>
+      </div>
+    </header>
+
+    <div id="banners"></div>
+
+    <div class="list" id="alarm-list"></div>
+
+    <button class="btn ghost" id="btn-add-alarm" style="margin-top:12px">+ Ajouter un réveil</button>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Test immédiat</h2>
+      <p class="small muted" style="margin-bottom:12px">Pour voir comment Moussa te traite, sans attendre l'heure.</p>
+      <button class="btn primary" id="btn-test-alarm">Lancer l'alarme maintenant</button>
+    </div>
+
+    <footer class="legal">
+      Réveil Moussa <span id="ver">v1.0</span> · fonctionne hors-ligne<br>
+      <span id="install-hint-inline"></span>
+    </footer>
+  </section>
+
+  <!-- ================= ÉDITEUR DE RÉVEIL ================= -->
+  <section class="screen noNav hidden" id="screen-edit">
+    <div class="row" style="margin-bottom:14px">
+      <button class="iconbtn" id="edit-back" aria-label="Retour">←</button>
+      <h1 style="font-size:17px;flex:1" id="edit-title">Modifier le réveil</h1>
+      <button class="iconbtn" id="edit-delete" aria-label="Supprimer" style="color:#ff8fa3">🗑</button>
+    </div>
+
+    <div class="card">
+      <label style="margin-top:0">Heure du réveil</label>
+      <input type="time" id="e-time" step="60" required>
+      <label>Nom du réveil</label>
+      <input type="text" id="e-label" maxlength="28" placeholder="Réveil du matin">
+      <label>Les jours</label>
+      <div class="chips" id="e-days"></div>
+      <p class="tiny muted" style="margin:8px 0 0">Aucun jour coché = une seule fois.</p>
+    </div>
+
+    <div class="card">
+      <h2>Les défis de Moussa</h2>
+      <div class="chips" id="e-diff" style="margin-bottom:8px"></div>
+      <p class="tiny" id="e-diff-hint" style="margin:0 0 14px;color:var(--dim)"></p>
+      <label>Nombre de défis : <b id="e-count-label">3</b></label>
+      <input type="range" id="e-count" min="1" max="12" step="1">
+      <div class="list" id="cat-list" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card" id="tasks-card">
+      <h2>Tes tâches du matin</h2>
+      <p class="small muted" style="margin-bottom:10px">Elles peuvent tomber à la place d'une question.</p>
+      <div class="list" id="e-tasks"></div>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="e-newtask" placeholder="Ajouter une tâche…" maxlength="60">
+        <button class="iconbtn" id="e-addtask" aria-label="Ajouter">+</button>
+      </div>
+      <button class="btn small ghost" id="e-alltasks" style="margin-top:10px;width:100%">Utiliser toutes les tâches</button>
+    </div>
+
+    <div class="card">
+      <h2>Comportement</h2>
+      <div class="setting">
+        <div class="txt"><b>Voix de Moussa</b><span>Grave et imposante, ou normale</span></div>
+        <select id="e-voice" style="width:132px;padding:10px">
+          <option value="deep">Grave</option>
+          <option value="normal">Normale</option>
+          <option value="text">Sans voix</option>
+        </select>
+      </div>
+      <div class="setting">
+        <div class="txt"><b>Sonnerie</b><span>Douce, ou agressive</span></div>
+        <select id="e-sound" style="width:132px;padding:10px">
+          <option value="soft">Douce</option>
+          <option value="hard">Forte</option>
+        </select>
+      </div>
+      <div class="setting">
+        <div class="txt"><b>Reports autorisés</b><span>Nombre de fois où tu peux repousser</span></div>
+        <select id="e-snooze" style="width:92px;padding:10px">
+          <option value="0">0</option><option value="1">1</option>
+          <option value="2">2</option><option value="3">3</option>
+        </select>
+      </div>
+      <div class="setting">
+        <div class="txt"><b>Volume qui monte</b><span>Démarre doucement puis s'impose</span></div>
+        <label class="sw"><input type="checkbox" id="e-gradual"><i></i></label>
+      </div>
+      <div class="setting">
+        <div class="txt"><b>Vibration</b><span>Si ton téléphone le permet</span></div>
+        <label class="sw"><input type="checkbox" id="e-vibrate"><i></i></label>
+      </div>
+    </div>
+
+    <div class="row" style="gap:10px">
+      <button class="btn" id="e-preview" style="flex:1">Écouter</button>
+      <button class="btn primary" id="e-test" style="flex:1">Tester</button>
+    </div>
+    <button class="btn primary" id="e-save" style="margin-top:10px">Enregistrer</button>
+  </section>
+
+  <!-- ================= DÉFIS ================= -->
+  <section class="screen hidden" id="screen-challenges">
+    <h1 style="margin-bottom:4px">Tes défis</h1>
+    <p class="small muted" style="margin-bottom:14px">Les défis de base sont déjà là. Ajoute les tiens : Moussa les utilisera au hasard.</p>
+
+    <div class="card">
+      <h2>Créer un défi</h2>
+      <label style="margin-top:0">Type</label>
+      <select id="c-type">
+        <option value="text">Question — réponse écrite</option>
+        <option value="mc">Question — choix multiples</option>
+        <option value="math">Calcul</option>
+        <option value="task">Tâche à cocher</option>
+      </select>
+      <label id="c-q-label">La question</label>
+      <input type="text" id="c-q" maxlength="140" placeholder="Ex : Quelle est la capitale du Bénin ?">
+      <div id="c-opts-wrap" class="hidden">
+        <label>Les choix, séparés par des virgules</label>
+        <input type="text" id="c-opts" maxlength="180" placeholder="Dakar, Porto-Novo, Accra">
+      </div>
+      <label id="c-a-label">La bonne réponse</label>
+      <input type="text" id="c-a" maxlength="80" placeholder="Porto-Novo">
+      <button class="btn primary" id="c-add" style="margin-top:14px">Ajouter</button>
+    </div>
+
+    <div class="card">
+      <h2>Défis de base (24 + générateurs)</h2>
+      <div id="base-challenges" class="list"></div>
+    </div>
+
+    <h2 style="margin-top:18px">Mes défis personnels</h2>
+    <div class="list" id="custom-list"></div>
+  </section>
+
+  <!-- ================= ACTIVITÉ ================= -->
+  <section class="screen hidden" id="screen-activity">
+    <h1 style="margin-bottom:14px">Ton activité</h1>
+    <div class="stats" style="margin-bottom:14px">
+      <div class="stat"><b id="st-streak">0</b><span>Série</span></div>
+      <div class="stat"><b id="st-best">0</b><span>Record</span></div>
+      <div class="stat"><b id="st-wake">0</b><span>Réveils</span></div>
+    </div>
+    <div class="card">
+      <div class="kv"><span>Défis relevés</span><b id="st-chal">0</b></div>
+      <div class="kv"><span>Reports utilisés</span><b id="st-snooze">0</b></div>
+      <div class="kv"><span>Dernier réveil</span><b id="st-last">—</b></div>
+    </div>
+    <h2 style="margin-top:18px">Les 20 derniers matins</h2>
+    <div class="card" id="history"></div>
+  </section>
+
+  <!-- ================= RÉGLAGES ================= -->
+  <section class="screen hidden" id="screen-settings">
+    <h1 style="margin-bottom:14px">Réglages</h1>
+
+    <div class="card">
+      <h2>Ton prénom</h2>
+      <input type="text" id="s-name" maxlength="20" placeholder="Moussa">
+      <p class="tiny muted" style="margin-top:8px">C'est le nom que la voix utilise pour t'engueuler.</p>
+    </div>
+
+    <div class="card">
+      <h2>La voix</h2>
+      <label>Hauteur — plus bas = plus imposant</label>
+      <input type="range" id="s-pitch" min="0.1" max="1.6" step="0.05">
+      <label>Débit — plus lent = plus autoritaire</label>
+      <input type="range" id="s-rate" min="0.6" max="1.3" step="0.02">
+      <label>Volume</label>
+      <input type="range" id="s-volume" min="0" max="1" step="0.02">
+      <div class="row" style="gap:10px;margin-top:14px">
+        <button class="btn" id="s-test-voice" style="flex:1">Tester la voix</button>
+        <button class="btn" id="s-test-gong" style="flex:1">Le gong</button>
+      </div>
+      <p class="tiny muted" id="voice-info" style="margin-top:10px"></p>
+    </div>
+
+    <div class="card">
+      <h2>Comportement</h2>
+      <div class="setting">
+        <div class="txt"><b>Vané quand je me trompe</b><span>« Faux, la patate. »</span></div>
+        <label class="sw"><input type="checkbox" id="s-sass"><i></i></label>
+      </div>
+      <div class="setting">
+        <div class="txt"><b>T'écouter au micro</b><span>Pour les défis « dis-le à voix haute »</span></div>
+        <label class="sw"><input type="checkbox" id="s-mic"><i></i></label>
+      </div>
+      <div class="setting">
+        <div class="txt"><b>Garder l'écran allumé</b><span>Pendant que l'alarme sonne</span></div>
+        <label class="sw"><input type="checkbox" id="s-keepawake"><i></i></label>
+      </div>
+      <div class="setting">
+        <div class="txt"><b>Mode strict</b><span>Aucun report possible, jamais</span></div>
+        <label class="sw"><input type="checkbox" id="s-strict"><i></i></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Réveil en arrière-plan</h2>
+      <p class="small" style="margin-bottom:12px">Pour que Moussa puisse te réveiller même quand l'app n'est pas devant toi.</p>
+      <div class="setting">
+        <div class="txt"><b>Notifications</b><span id="notif-state">—</span></div>
+        <button class="btn small" id="s-notify">Autoriser</button>
+      </div>
+      <div class="setting">
+        <div class="txt"><b>Surveillance en arrière-plan</b><span>Tâches périodiques (Android)</span></div>
+        <button class="btn small" id="s-periodic">Activer</button>
+      </div>
+      <div class="setting">
+        <div class="txt"><b>Batterie</b><span>Autoriser l'app à tourner sans limite</span></div>
+        <button class="btn small" id="s-battery">Comment faire</button>
+      </div>
+      <div id="native-panel" class="hidden" style="margin-top:12px">
+        <div class="setting">
+          <div class="txt"><b>Alarme exacte</b><span id="nat-exact-state">—</span></div>
+          <button class="btn small" id="nat-exact">Autoriser</button>
+        </div>
+        <div class="setting">
+          <div class="txt"><b>Batterie sans restriction</b><span id="nat-bat-state">—</span></div>
+          <button class="btn small" id="nat-bat">Autoriser</button>
+        </div>
+        <div class="okbox" style="margin-top:10px">
+          <h3>Version Android</h3>
+          <p class="small" style="margin:0">L'alarme est programmée par le système : elle sonne <b>écran éteint</b>, application fermée, après un redémarrage. L'écran des défis s'ouvre par-dessus le verrouillage.</p>
+        </div>
+      </div>
+
+      <div class="warnbox" style="margin-top:12px" id="web-only-warning">
+        <h3>Soyons clairs</h3>
+        <ul>
+          <li>Une PWA ne peut pas sonner écran verrouillé comme le réveil du système : les navigateurs le bloquent.</li>
+          <li>Elle peut <b>notifier</b> et <b>sonner dès que l'écran se rallume ou que tu ouvres l'app</b>.</li>
+          <li>Le plus fiable : app ouverte, téléphone branché, écran réglé sur « jamais », + une alarme système 2 min après en secours.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Cette installation</h2>
+      <div class="env" id="env-list"></div>
+      <button class="btn primary" id="s-install" style="margin-top:14px">Installer l'application</button>
+      <p class="tiny muted" id="install-hint" style="margin-top:8px"></p>
+    </div>
+
+    <div class="card">
+      <h2>Sauvegarde</h2>
+      <div class="row" style="gap:10px">
+        <button class="btn" id="s-export" style="flex:1">Exporter</button>
+        <button class="btn" id="s-import" style="flex:1">Importer</button>
+      </div>
+      <input type="file" id="s-file" accept="application/json,.json" class="hidden">
+      <button class="btn" id="s-theme" style="margin-top:10px">Thème clair / sombre</button>
+      <button class="btn danger" id="s-reset" style="margin-top:10px">Tout effacer</button>
+    </div>
+
+    <footer class="legal">
+      Réveil Moussa — tes données restent sur ton téléphone.<br>
+      Aucun compte, aucun serveur, aucun pistage.
+    </footer>
+  </section>
+
+</div>
+
+<!-- ================= NAVIGATION ================= -->
+<nav class="nav" id="nav">
+  <div class="inner">
+    <button data-go="alarms" class="on">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M5 3.5 2.5 6M19 3.5 21.5 6"/><path d="M7 21l-1.5 1.5M17 21l1.5 1.5"/></svg>
+      Réveils
+    </button>
+    <button data-go="challenges">
+      <svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M4.2 7.2l2.1 2.1M17.7 14.7l2.1 2.1M3 12h3M18 12h3M4.2 16.8l2.1-2.1M17.7 9.3l2.1-2.1"/><circle cx="12" cy="12" r="3.2"/></svg>
+      Défis
+    </button>
+    <button data-go="activity">
+      <svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+      Activité
+    </button>
+    <button data-go="settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+      Réglages
+    </button>
+  </div>
+</nav>
+
+<!-- ================= ONBOARDING ================= -->
+<div id="onb">
+  <div class="onb-in">
+    <img class="onb-logo" src="./icons/icon-192.png" alt="Réveil Moussa">
+
+    <div class="onb-step on" data-step="0">
+      <div class="h1big">Réveil Moussa.<br><span class="brand">Il ne te lâche pas.</span></div>
+      <p>Une alarme qui refuse de se couper tant que tu n'as pas relevé ses défis : calculs, questions, mémoire, tâches du matin.</p>
+      <div class="card flat" style="margin-top:16px">
+        <div class="qi"><div class="n">1</div><div><b>Elle sonne</b><span>Même si tu appuies partout, elle continue.</span></div></div>
+        <div class="qi"><div class="n">2</div><div><b>Elle te teste</b><span>Calculs, questions, séquences, tâches à cocher.</span></div></div>
+        <div class="qi"><div class="n">3</div><div><b>Elle te libère</b><span>Seulement quand tout est réussi. Debout, vraiment.</span></div></div>
+      </div>
+    </div>
+
+    <div class="onb-step" data-step="1">
+      <div class="h1big">Comment tu t'appelles ?</div>
+      <p>C'est le prénom que Moussa criera pour te sortir du lit.</p>
+      <input type="text" id="onb-name" value="Moussa" maxlength="20" autocomplete="given-name">
+      <label>Ton premier réveil</label>
+      <input type="time" id="onb-time" step="60">
+      <p class="tiny muted" style="margin-top:10px">Tu pourras tout changer après.</p>
+    </div>
+
+    <div class="onb-step" data-step="2">
+      <div class="h1big">Trois autorisations,<br>et c'est prêt.</div>
+      <p>Elles servent uniquement à te réveiller. Rien ne quitte ton téléphone.</p>
+      <div class="list" style="margin-top:14px">
+        <button class="btn" id="onb-sound">🔊 Activer le son</button>
+        <button class="btn" id="onb-notif">🔔 Autoriser les notifications</button>
+        <button class="btn" id="onb-full">📱 Ajouter à l'écran d'accueil</button>
+      </div>
+      <p class="tiny muted" id="onb-status" style="margin-top:12px"></p>
+    </div>
+
+    <div class="onb-step" data-step="3">
+      <div class="h1big">Dernière chose.</div>
+      <p>Pour être réveillé à coup sûr, c'est important :</p>
+      <div class="warnbox" style="margin-top:14px">
+        <h3>Le soir, avant de dormir</h3>
+        <ul>
+          <li>Laisse l'app ouverte, téléphone branché.</li>
+          <li>Écran réglé pour ne pas s'éteindre.</li>
+          <li>Mets une alarme système 2 minutes après, en secours.</li>
+        </ul>
+      </div>
+      <div class="setting" style="margin-top:14px;border:0">
+        <div class="txt"><b>J'ai compris</b><span>Moussa peut compter sur moi</span></div>
+        <label class="sw"><input type="checkbox" id="onb-ack"><i></i></label>
+      </div>
+    </div>
+
+    <div class="onb-dots" id="onb-dots">
+      <i class="on"></i><i></i><i></i><i></i>
+    </div>
+    <div class="onb-foot">
+      <button class="btn ghost hidden" id="onb-back">Retour</button>
+      <button class="btn primary" id="onb-next">Continuer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ÉCRAN D'ALARME ================= -->
+<div id="ring" role="dialog" aria-modal="true" aria-label="Alarme">
+  <div class="ringwrap">
+    <div class="ring-top">
+      <div class="ring-label" id="ring-label">RÉVEIL</div>
+      <button class="iconbtn" id="ring-quit" title="Quitter" style="width:38px;height:38px;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14);color:#fff">✕</button>
+    </div>
+    <div class="ring-clock" id="ring-clock">06:30<small id="ring-mode">RÉVEIL DU MATIN</small></div>
+    <div class="avatar" id="ring-avatar">MOUSSA</div>
+    <div class="progress" id="ring-progress"></div>
+    <div class="ring-status" id="ring-status">Défi 1</div>
+    <div class="timer" id="ring-timer">
+      <div class="timer-bar"><i id="ring-timer-bar"></i></div>
+      <span id="ring-timer-text">30 s</span>
+    </div>
+
+    <div class="bubble" id="ring-bubble">
+      <div class="who"><span>●</span> Moussa</div>
+      <div class="q" id="ring-q">Réveille-toi. Tu ne peux pas couper avant d'avoir répondu.</div>
+      <div class="hint" id="ring-hint"></div>
+    </div>
+
+    <div id="ring-zone"></div>
+
+    <div class="ring-foot" id="ring-foot">
+      <button class="btn snooze" id="ring-snooze">Repousser · <span id="ring-snooze-count">0</span>/2</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= OVERLAYS ================= -->
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="modal"><div class="modal-box" id="modal-box"></div></div>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
