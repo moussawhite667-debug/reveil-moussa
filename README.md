@@ -59,6 +59,23 @@ Réglable dans **Réglages → Le perroquet**. Coupé, le défi devient un simpl
 du poids d'une erreur : ce n'est pas grave, mais ça veut dire qu'on n'articulait
 pas encore.
 
+## 🔊 La voix, réglée comme un canal
+
+Un seul son parlé à la fois, et une seule chose à la fois :
+
+1. **l'énoncé du défi** d'abord — il a la parole, un verrou l'empêche d'être
+   coupé par autre chose ;
+2. **les clips enregistrés** de Moussa pour ce qu'il connaît (« Combien font »,
+   les chiffres, les opérateurs), la synthèse du téléphone uniquement pour les
+   morceaux manquants — jamais les deux pour le même mot ;
+3. **la vanne** (« faux ») attend la fin de l'énoncé ;
+4. **le perroquet** crie à l'écran pendant ce temps, mais se tait quand la voix
+   parle : il ne double plus la question.
+
+Avant, la question, la réplique de lancement et le cri du perroquet partaient
+ensemble : on n'entendait rien. Le canal vocal (`js/voice.js`) numérote chaque
+prise de parole ; toute nouvelle réplique invalide la précédente.
+
 ## 🗣 La conversation
 
 Inspirée d'une alarme portugaise vue sur TikTok : l'alarme n'attend pas une

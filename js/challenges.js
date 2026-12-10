@@ -480,7 +480,7 @@ export function build(alarm, state) {
   // quand la catégorie vocale est active et qu'il est autorisé. C'est le
   // défi qui réveille le mieux (il faut parler), il ne doit pas dépendre
   // d'une case cochée par hasard.
-  if (cats.parrot !== false && (state.settings ? state.settings.parrot !== false : true)) {
+  if (cats.parrot && (state.settings ? state.settings.parrot !== false : true)) {
     if (!pool.some(c => c.type === 'parrot')) add(() => _parrotChallenge(diff, state), 2);
   }
 
@@ -499,12 +499,13 @@ export function build(alarm, state) {
   // Le perroquet mérite sa place : s'il est autorisé, il passe toujours dans
   // les deux premiers défis. C'est lui qui fait lever : sans lui, il
   // n'apparaissait qu'une fois sur six tirages.
-  const parrotOn = (alarm.categories ? alarm.categories.parrot !== false : true) &&
+  // strict : si l'utilisateur n'a pas coché le perroquet, il ne vient pas.
+  const parrotOn = !!(alarm.categories && alarm.categories.parrot) &&
     (state.settings ? state.settings.parrot !== false : true);
 
   // La conversation est le deuxième temps fort : si elle est active, elle
   // passe aussi dans les trois premiers défis. Deux voix, deux mécaniques.
-  const dialogOn = alarm.categories ? alarm.categories.dialog !== false : true;
+  const dialogOn = !!(alarm.categories && alarm.categories.dialog);
   if (dialogOn && !list.some(c => c.type === 'dialog')) {
     const dc = unique.find(c => c.type === 'dialog') || Dialog.languageDialog(diff);
     if (dc) {

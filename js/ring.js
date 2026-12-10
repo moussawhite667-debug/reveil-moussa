@@ -177,6 +177,8 @@ function showChallenge() {
 function speakQuestion(ch) {
   const st = Store.get();
   if (S.alarm.voice === 'text') return;
+  // l'énoncé a la parole : le perroquet et les vannes attendent leur tour
+  Voice.hold(6500);
 
   // calcul mental : les nombres sont dits par la voix enregistrée (chiffre par
   // chiffre), le reste par la synthèse — mais la phrase est prononcée en entier
@@ -226,54 +228,42 @@ function speakMathWithClips(ch, st) {
   if (!ch.parts) return false;
   const op = String(ch.q).match(/[+\u2212\u00d7\u00f7%]/);
   if (!op) return false;
-  const opText = { '+': 'plus', '\u2212': 'moins', '\u00d7': 'fois', '\u00f7': 'divisé par', '%': 'pour cent de' }[op[0]];
-  const pieces = [{ text: 'Combien font' }];
-  const [a, b] = ch.parts;
-  if (op[0] === '%') {
-    pieces.push({ num: b }, { text: 'pour cent de' }, { num: a });
-  } else {
-    pieces.push({ num: a }, { text: opText }, { num: b });
-  }
-  const settings = Object.assign({}, st.settings);
-  let i = 0;
-  let played = false;
-  const next = () => {
-    if (i >= pieces.length || !S) return;
-    const p = pieces[i++];
-    if (p.text) {
-      if (Voice.sayPart(p.text, { voice: S.alarm.voice, settings, duck: false, onEnd: next })) { played = true; return; }
-      Voice.say(p.text, { voice: S.alarm.voice, settings, onEnd: next });
-      played = true;
-      return;
-    }
-    // un nombre : chiffre par chiffre avec les clips, sinon la synthèse
-    const ids = String(p.num).split('').map(c => (Voice.indexOf().chiffres || {})[c]);
-    if (ids.every(Boolean)) {
-      let k = 0;
-      const step = () => {
-        if (k >= ids.length) { next(); return; }
-        playDigit(ids[k++], step);
-      };
-      step();
-      played = true;
-      return;
-    }
-    Voice.say(String(p.num), { voice: S.alarm.voice, settings, onEnd: next });
-    played = true;
-  };
-  next();
-  return played;
-}
+  const idx = Voice.indexOf() || {};
+  const chiffres = idx.chiffres || {};
+  const loc = id => Voice.clipFor(id);      // la casse et les accents sont gérés
 
-/* joue un clip de chiffre puis rappelle */
-function playDigit(id, done) {
-  try {
-    const a = new Audio('voice/clips/' + id + '.mp3');
-    a.onended = done;
-    a.onerror = done;
-    const pr = a.play();
-    if (pr && pr.catch) pr.catch(done);
-  } catch (e) { done(); }
+  // une seule chaîne de clips, construite d'avance : pas de relais, pas de
+  // chevauchement, pas de risque de doubler une lecture
+  const ids = [];
+  const pushNum = n => {
+    const digits = String(n).split('').map(c => chiffres[c]);
+    if (digits.every(Boolean)) ids.push(...digits);
+  };
+  const word = { '+': 'plus', '\u2212': 'moins', '\u00d7': 'fois', '\u00f7': 'divisé par', '%': 'pour cent' }[op[0]];
+  const head = loc('Combien font');
+  const mid = loc(word);
+  const [a, b] = ch.parts;
+  const need = op[0] === '%' ? [b, a] : [a, b];
+
+  if (!head || !mid) return false;
+  const numIds = [];
+  need.forEach(n => {
+    const digits = String(n).split('').map(c => chiffres[c]);
+    if (!digits.every(Boolean)) numIds.push(null);
+    else numIds.push(...digits);
+  });
+  if (numIds.some(x => x === null)) return false;   // un chiffre manque : on laissera la synthèse
+
+  ids.push(head, ...numIds.slice(0, String(need[0]).length), mid,
+    ...numIds.slice(String(need[0]).length));
+  // l'ordre exact : tête, chiffres de a, opérateur, chiffres de b
+  const aIds = String(need[0]).split('').map(c => chiffres[c]);
+  const bIds = String(need[1]).split('').map(c => chiffres[c]);
+  const final = [head, ...aIds, mid, ...bIds];
+  if (!final.every(Boolean)) return false;
+
+  Voice.playIds(final, { onEnd: () => Voice.release() });
+  return true;
 }
 
 /* ---------- chronomètre ---------- */
@@ -390,7 +380,11 @@ function bad(msg, keepAnswer) {
   if (S.list[S.index] && S.list[S.index].type === 'parrot') S.parrotFails = (S.parrotFails || 0) + 1;
   const line = withSass(msg || Ch.pick(Store.LINES.wrong));
   el.hint.textContent = line;
-  Voice.say(line, { voice: S.alarm.voice, settings: st.settings });
+  // la vanne ne double jamais la question : elle attend son tour
+  Voice.whenFree(() => {
+    if (!S) return;
+    Voice.say(line, { voice: S.alarm.voice, settings: st.settings });
+  });
   // le perroquet en rajoute une couche, avec sa voix aiguë
   const ch0 = S.list[S.index];
   if (ch0 && ch0.type === 'parrot' && ch0.parrot) {
@@ -987,12 +981,16 @@ function uiParrot(ch) {
       const sv = birdEl.querySelector('svg');
       if (sv) { sv.classList.remove('talk'); void sv.getBoundingClientRect(); sv.classList.add('talk'); }
     } catch (e) {}
+    // il crie PENDANT le défi, donc il ne doit pas se superposer à l'énoncé :
+    // s'il y a un énoncé en cours, il garde son cri à l'écran et se tait
     try {
-      Voice.say(line, {
-        voice: 'normal',
-        settings: Object.assign({}, Store.get().settings, { voicePitch: pitch || 1.5, voiceRate: 1.15 }),
-        duck: false
-      });
+      if (!Voice.busy()) {
+        Voice.say(line, {
+          voice: 'normal',
+          settings: Object.assign({}, Store.get().settings, { voicePitch: pitch || 1.5, voiceRate: 1.15 }),
+          duck: false
+        });
+      }
     } catch (e) {}
   };
 
@@ -1157,14 +1155,19 @@ function uiDialog(ch) {
     line.textContent = node.say;
 
     const st = Store.get();
+    // une réplique = une prise de parole : elle coupe la précédente, et le
+    // micro n'est armé qu'à la fin de la phrase
+    const ms = Math.min(9000, 900 + node.say.length * 55);
+    Voice.silence();
+    Voice.hold(ms + 400);
     Voice.say(node.say, {
       voice: S.alarm.voice,
       settings: Object.assign({}, st.settings, { voiceRate: node.mood === 'pressée' ? 1.12 : 1 }),
-      duck: false
+      duck: false,
+      onEnd: () => setTimeout(() => Voice.release(), 220)
     });
 
     // durée estimée : le temps de la phrase + ce que le nœud autorise
-    const ms = Math.min(9000, 900 + node.say.length * 55);
     const wait = node.auto ? ms + 250 : Math.max(ms + 1200, node.wait || 4000);
 
     armed = setTimeout(() => {

@@ -102,7 +102,7 @@ manifest = '''{
 (OUT / 'manifest.webmanifest').write_text(manifest, encoding='utf-8')
 
 # ---------- 6. service worker (sans fichiers audio) ----------
-sw = '''const V = 'moussa-v1.11.0';
+sw = '''const V = 'moussa-v1.12.0';
 const CORE = V + '-core';
 const PRECACHE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 

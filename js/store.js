@@ -91,7 +91,8 @@ export function newAlarm(overrides = {}) {
       math: true, quiz: true, memory: false, words: false, cats: false,
       sequence: false, anagram: false, reverse: false, spelling: false,
       translation: false, logic: false, stroop: false, order: false,
-      count: false, clock: false, speak: false, shake: false, tasks: true
+      count: false, clock: false, speak: false, shake: false, tasks: true,
+      parrot: true, dialog: true
     },
     tasks: [],
     snoozeMax: 2,

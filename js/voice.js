@@ -16,6 +16,55 @@ let clipIndex = null;          // { phrases: {texte: id}, adresses: {id: {n0,n1}
 let clipReady = false;
 let currentClip = null;        // HTMLAudioElement en cours
 
+/* ===========================================================
+   LE CANAL VOCAL
+   -----------------------------------------------------------
+   Un seul son parlé à la fois, et une seule chose à la fois :
+   l'énoncé du défi, la vanne, le perroquet. Avant, trois morceaux
+   pouvaient parler ensemble (question + réplique de lancement +
+   cri du perroquet) : on n'entendait rien. Ici :
+
+     seq(nom)  → chaque nouvelle réplique coupe la précédente
+     lock()    → pendant qu'un défi parle, le reste attend
+     duck()    → un cri du perroquet passe SOUS la voix, jamais dessus
+   =========================================================== */
+let speaking = false;
+let token = 0;                 // numéro de la réplique en cours
+let queue = [];                // ce qui attend la fin de la réplique
+let holdUntil = 0;             // verrou : le défi parle, on se taît
+
+export function isSpeaking() { return speaking; }
+
+/** pose un verrou : la voix du défi a la parole pour `ms` */
+export function hold(ms) { holdUntil = Math.max(holdUntil, Date.now() + (ms || 0)); }
+
+export function release() { holdUntil = 0; flush(); }
+
+export function busy() { return speaking || Date.now() < holdUntil; }
+
+function flush() {
+  if (busy()) return;
+  const q = queue.splice(0, queue.length);
+  q.forEach(fn => { try { fn(); } catch (e) {} });
+}
+
+/** exécute `fn` quand la parole est libre (tout de suite si elle l'est) */
+export function whenFree(fn) {
+  if (busy()) { queue.push(fn); setTimeout(flush, 400); return false; }
+  try { fn(); } catch (e) {}
+  return true;
+}
+
+/** coupe tout ce qui parle — clips ET synthèse — et vide l'attente */
+export function silence() {
+  token++;
+  speaking = false;
+  queue = [];
+  holdUntil = 0;
+  stopClip();
+  if (synth) { try { synth.cancel(); } catch (e) {} }
+}
+
 export function setClipIndex(idx) {
   clipIndex = idx || null;
   clipReady = !!(clipIndex && idx.phrases);
@@ -33,11 +82,22 @@ function key(text) {
 /** joue les clips d'un tableau d'identifiants, l'un après l'autre */
 function playChain(ids, o = {}, onFail) {
   stopClip();
+  // jamais les deux ensemble — sauf quand on enchaîne volontairement
+  if (synth && o.interrupt !== false) { try { synth.cancel(); } catch (e) {} }
+  const myToken = ++token;
+  speaking = true;
   const list = ids.filter(Boolean);
   if (!list.length) return false;
   let i = 0, played = 0;
   const next = () => {
-    if (i >= list.length) { currentClip = null; o.onEnd && o.onEnd(); return; }
+    if (myToken !== token) { currentClip = null; return; }   // une autre réplique l'a emporté
+    if (i >= list.length) {
+      currentClip = null;
+      speaking = false;
+      if (o.onEnd) o.onEnd();
+      flush();
+      return;
+    }
     const a = new Audio(CLIP_DIR + list[i++] + '.mp3');
     a.preload = 'auto';
     a.volume = 1;
@@ -46,8 +106,8 @@ function playChain(ids, o = {}, onFail) {
       // un clip manquant ne doit jamais bloquer la sonnerie :
       // si rien n'a encore été joué, on repasse à la voix du téléphone
       currentClip = null;
-      if (played === 0 && onFail) { onFail(); return; }
-      o.onEnd && o.onEnd();
+      if (played === 0 && onFail) { speaking = false; onFail(); return; }
+      if (i >= list.length) { speaking = false; o.onEnd && o.onEnd(); flush(); }
     };
     a.onended = () => { played++; next(); };
     a.onplaying = () => { played++; };
@@ -159,52 +219,117 @@ function profile(kind, settings) {
  * @param {object} o {voice:'deep'|'normal'|'text', settings, interrupt, onEnd, duck}
  */
 export function say(text, o = {}) {
-  if (!text) return;
-  if (o.voice === 'text') { o.onEnd && setTimeout(o.onEnd, 900); return; }
+  if (!text) return false;
+  if (o.voice === 'text') { o.onEnd && setTimeout(o.onEnd, 900); return false; }
 
-  // 1) la vraie voix enregistrée
+  const t = String(text);
+
+  // 1) la vraie voix enregistrée, si la phrase exacte existe
   if (o.clips !== false && clipReady) {
-    const id = clipIndex.phrases[key(text)];
-    if (id) {
-      if (o.duck !== false) Sound.duck(1400 + text.length * 45);
-      // si le fichier ne se charge pas, on ne reste pas muet
-      if (playChain([].concat(id), o, () => synthSay(text, o))) return;
+    const id = clipIndex.phrases[key(t)];
+    if (id) return playChain([id], o);
+    // 2) sinon, phrase par phrase : les locutions enregistrées d'abord,
+    //    la synthèse pour les morceaux manquants. On ne dit jamais deux fois
+    //    la même chose : le découpage est exclusif.
+    if (o.split !== false && /[.!?…]/.test(t)) {
+      const parts = t.match(/[^.!?…]+[.!?…]*/g) || [];
+      const seq = [];
+      parts.forEach(raw => {
+        const part = raw.trim();
+        if (!part) return;
+        const pid = clipIndex.phrases[key(part)] ||
+          (clipIndex.locutions && clipIndex.locutions[key(part)]);
+        seq.push(pid ? { clip: pid } : { words: part });
+      });
+      if (seq.some(x => x.clip)) return saySeq(seq, o);
     }
   }
 
-  // 2) secours : la voix du téléphone
-  synthSay(text, o);
+  // 3) la synthèse du téléphone, si elle existe
+  if (synth) { synthSay(t, o); return true; }
+
+  // 4) aucune voix : on ne fait pas semblant
+  if (o.onEnd) setTimeout(o.onEnd, 600);
+  return false;
 }
 
-/** la voix du système, utilisée seulement en secours */
+/* la voix du téléphone, dernier recours quand aucun clip ne couvre le texte */
 function synthSay(text, o = {}) {
-  if (!synth) { o.onEnd && setTimeout(o.onEnd, 900); return; }
+  if (!synth) { if (o.onEnd) setTimeout(o.onEnd, 900); return; }
 
+  stopClip();                                   // jamais les deux ensemble
+  const myToken = ++token;
+  speaking = true;
   if (o.interrupt !== false) { try { synth.cancel(); } catch (e) {} }
-  if (o.duck !== false) Sound.duck(1400 + text.length * 45);
+  if (o.duck !== false) Sound.duck(1400 + String(text).length * 45);
 
   const u = new SpeechSynthesisUtterance(String(text));
   const v = pickVoice(o.voice === 'normal' ? 'normal' : 'deep');
   if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'fr-FR'; }
   const p = profile(o.voice, o.settings);
   u.rate = p.rate;
-  u.pitch = p.pitch;      // grave = autorité
+  u.pitch = p.pitch;
   u.volume = 1;
 
   let done = false;
-  const finish = () => { if (!done) { done = true; o.onEnd && o.onEnd(); } };
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (myToken === token) speaking = false;
+    if (o.onEnd) o.onEnd();
+    flush();
+  };
   u.onend = finish;
   u.onerror = finish;
-
   try { synth.speak(u); } catch (e) { finish(); }
   // garde-fou : certains navigateurs n'appellent jamais onend
-  setTimeout(finish, Math.min(16000, 1400 + text.length * 85));
+  setTimeout(finish, Math.min(16000, 1400 + String(text).length * 85));
 }
 
-export function stop() {
-  stopClip();
-  if (!synth) return;
-  try { synth.cancel(); } catch (e) {}
+/**
+ * Joue une suite mixte {clip} / {words}, une pièce après l'autre.
+ * C'est le seul endroit où clips et synthèse alternent, et ils ne se
+ * chevauchent jamais : chaque pièce attend la fin de la précédente.
+ */
+function saySeq(seq, o = {}) {
+  const myToken = ++token;
+  speaking = true;
+  let i = 0;
+  const next = () => {
+    if (myToken !== token) return;
+    if (i >= seq.length) { speaking = false; if (o.onEnd) o.onEnd(); flush(); return; }
+    const item = seq[i++];
+    if (item.clip) {
+      playChain([item.clip], Object.assign({}, o, { onEnd: next, split: false }));
+    } else {
+      if (synth) {
+        stopClip();
+        synthSay(item.words, Object.assign({}, o, { onEnd: next, interrupt: false }));
+      } else {
+        next();
+      }
+    }
+  };
+  next();
+  return true;
+}
+
+export function stop() { silence(); }
+
+/** l'identifiant de clip d'un texte, quelle que soit sa casse/ponctuation */
+export function clipFor(text) {
+  if (!clipReady) return null;
+  const k = key(text);
+  return (clipIndex.locutions && clipIndex.locutions[k]) ||
+    (clipIndex.mots && clipIndex.mots[k]) ||
+    (clipIndex.phrases && clipIndex.phrases[k]) || null;
+}
+
+/** joue une suite d'identifiants de clips dans le canal vocal (une seule voix) */
+export function playIds(ids, o = {}) {
+  const list = (ids || []).filter(Boolean);
+  if (!list.length) return false;
+  return playChain(list, o);
 }
 
 /** joue une locution enregistrée (« Combien font », « plus »…) si elle existe */

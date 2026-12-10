@@ -14,7 +14,7 @@ import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -1089,5 +1089,6 @@ window.MOUSSA = {
   store: Store,
   checkUpdates: (manual) => checkUpdate(!!manual),
   pending: () => pendingUpdate,
-  challenges: Ch
+  challenges: Ch,
+  voice: Voice          // exposé pour le diagnostic (voix, clips, canal)
 };
