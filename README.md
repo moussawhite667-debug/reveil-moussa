@@ -1,5 +1,11 @@
 # Réveil Moussa — v1.1 · PWA + Android
 
+**En ligne :** https://moussawhite667-debug.github.io/reveil-moussa/
+**APK (Android) :** https://github.com/moussawhite667-debug/reveil-moussa/releases/latest
+
+[![PWA](https://github.com/moussawhite667-debug/reveil-moussa/actions/workflows/pwa-pages.yml/badge.svg)](https://github.com/moussawhite667-debug/reveil-moussa/actions/workflows/pwa-pages.yml)
+[![APK](https://github.com/moussawhite667-debug/reveil-moussa/actions/workflows/apk.yml/badge.svg)](https://github.com/moussawhite667-debug/reveil-moussa/actions/workflows/apk.yml)
+
 L'alarme qui refuse de se couper tant que tu n'as pas relevé ses défis : **18 catégories**
 de défis, **5 niveaux** de difficulté (dont chrono et pénalités), jusqu'à **12 défis** par
 réveil, **32 tâches du matin** prêtes à l'emploi.
