@@ -59,6 +59,28 @@ Réglable dans **Réglages → Le perroquet**. Coupé, le défi devient un simpl
 du poids d'une erreur : ce n'est pas grave, mais ça veut dire qu'on n'articulait
 pas encore.
 
+## 🗣 La conversation
+
+Inspirée d'une alarme portugaise vue sur TikTok : l'alarme n'attend pas une
+réponse, elle **discute** — et elle gagne.
+
+    « Debout. Cours de portugais, là, maintenant. »
+    « Ta gueule et réponds. "oui", en portugais. Vite vite vite. »
+    « SIM. Ha ha. Tu t'es pris pour Ronaldo ou quoi ? »
+    « Allez, je te coupe l'alarme. Ciao. »
+
+Le mécanisme, dans l'ordre : elle **annonce** sans laisser respirer, elle
+**coupe la parole** si on proteste, elle **presse** (« vite vite vite », 3 à 6
+secondes pour répondre), elle **se moque** quand on trouve, et elle **raccroche**
+au nez. Deux silences d'affilée et elle laisse tomber — comme dans la vidéo.
+
+Aucune IA : c'est un **graphe de dialogue**. Chaque réplique est un nœud avec
+trois sorties (juste / faux / silence), et l'humeur monte d'un cran à chaque
+raté : patiente → pressée → moqueuse. Ça ne comprend pas ce que vous dites,
+mais ça répond toujours juste — c'est tout ce qu'on demande à 6 h du matin.
+
+Langues : portugais, anglais, espagnol, italien, allemand, wolof.
+
 ## 🔄 Mise à jour automatique
 
 L'app installée se met à jour **par-dessus elle-même**, sans désinstallation :

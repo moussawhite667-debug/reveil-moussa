@@ -727,3 +727,39 @@ footer.legal{margin:24px 0 0;text-align:center;font-size:11px;color:var(--dim-2)
 .birdfront.mood-endormi .f-lids{opacity:1;transform:translateY(4px) scaleY(1.5)}
 .birdfront.mood-endormi .f-z{opacity:1;animation:birdPulse 2.6s infinite}
 .birdfront.mood-endormi .f-crest{transform:rotate(10deg) translateY(2px);transform-origin:50px 20px}
+
+/* =========================================================
+   LA CONVERSATION : une voix qui parle, et qui presse
+   ========================================================= */
+.bubble.dialog-mode .q{font-size:14px;color:#9aa3b8;font-weight:600}
+.dialogbox{
+  position:relative;margin:0 0 8px;padding:26px 18px 22px;
+  border-radius:22px;text-align:center;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255,46,84,.20), transparent 62%),
+    linear-gradient(180deg,#171b28 0%, #0b0e16 100%);
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 -30px 50px rgba(0,0,0,.5);
+}
+.dialogbox.pulse{animation:dlgPulse .45s cubic-bezier(.2,.9,.2,1)}
+@keyframes dlgPulse{0%{transform:scale(.985);opacity:.7}60%{transform:scale(1.01)}100%{transform:scale(1);opacity:1}}
+.dlg-mood{
+  display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.14em;
+  text-transform:uppercase;color:#ffb0bd;padding:4px 10px;border-radius:999px;
+  background:rgba(255,46,84,.14);border:1px solid rgba(255,46,84,.3);
+  margin-bottom:12px;
+}
+.dlg-line{
+  font-size:clamp(19px,5.4vw,25px);font-weight:850;line-height:1.22;
+  letter-spacing:-.02em;color:#fff;min-height:60px;
+  text-shadow:0 3px 14px rgba(0,0,0,.7);
+}
+.dlg-wave{display:flex;gap:5px;justify-content:center;align-items:flex-end;height:26px;margin-top:14px;opacity:.25}
+.dlg-wave i{width:4px;height:8px;border-radius:99px;background:#ff2e54;display:block}
+.dlg-wave.on{opacity:1}
+.dlg-wave.on i{animation:dlgWave .7s ease-in-out infinite}
+.dlg-wave.on i:nth-child(2){animation-delay:.1s}
+.dlg-wave.on i:nth-child(3){animation-delay:.2s}
+.dlg-wave.on i:nth-child(4){animation-delay:.3s}
+.dlg-wave.on i:nth-child(5){animation-delay:.4s}
+@keyframes dlgWave{0%,100%{height:7px}50%{height:24px}}

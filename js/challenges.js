@@ -47,9 +47,12 @@ export const CATEGORIES = {
   clock:     { label: 'Lire l\'heure',        icon: '🕐', hint: 'Remettre les aiguilles à l\'heure' },
   speak:     { label: 'Parler à voix haute',  icon: '🎙', hint: 'Le réveil t\'écoute (micro)' },
   parrot:    { label: 'Le perroquet',         icon: '🦜', hint: 'Répéter pendant qu\'il crie par-dessus' },
+  dialog:    { label: 'La conversation',      icon: '🗣', hint: 'Une voix qui discute, coupe la parole et se moque' },
   shake:     { label: 'Secouer le téléphone', icon: '📳', hint: 'Sortir du lit, littéralement' },
   tasks:     { label: 'Tâches du matin',      icon: '✅', hint: 'Cocher ce qui est vraiment fait' }
 };
+
+import * as Dialog from './dialog.js';
 
 /* ===========================================================
    QUESTIONS — 3 niveaux
@@ -464,6 +467,7 @@ export function build(alarm, state) {
   if (cats.parrot && (state.settings ? state.settings.parrot !== false : true)) {
     add(() => _parrotChallenge(diff, state), 2);
   }
+  if (cats.dialog) { add(() => Dialog.languageDialog(diff), 2); }
   if (cats.shake) add(() => shakeChallenge(diff), 1);
   // les tâches avec preuve photo n'entrent que si le réglage est actif
   const proofOn = !(state.settings && state.settings.proof === false);
@@ -497,6 +501,17 @@ export function build(alarm, state) {
   // n'apparaissait qu'une fois sur six tirages.
   const parrotOn = (alarm.categories ? alarm.categories.parrot !== false : true) &&
     (state.settings ? state.settings.parrot !== false : true);
+
+  // La conversation est le deuxième temps fort : si elle est active, elle
+  // passe aussi dans les trois premiers défis. Deux voix, deux mécaniques.
+  const dialogOn = alarm.categories ? alarm.categories.dialog !== false : true;
+  if (dialogOn && !list.some(c => c.type === 'dialog')) {
+    const dc = unique.find(c => c.type === 'dialog') || Dialog.languageDialog(diff);
+    if (dc) {
+      if (list.length >= 3) list[2] = dc;
+      else list.push(dc);
+    }
+  }
   if (parrotOn && !list.some(c => c.type === 'parrot')) {
     const pc = unique.find(c => c.type === 'parrot') || _parrotChallenge(diff, state);
     if (pc) {

@@ -9,6 +9,7 @@ import * as Notify from './notify.js';
 import * as Proof from './proof.js';
 import * as Brain from './brain.js';
 import * as Bird from './bird.js';
+import * as Dialog from './dialog.js';
 
 const $ = s => document.querySelector(s);
 
@@ -149,6 +150,7 @@ function renderProgress() {
 function showChallenge() {
   if (!S) return;
   const ch = S.list[S.index];
+  if (!ch || ch.type !== 'dialog') el.bubble.classList.remove('dialog-mode');
   if (!ch || ch.type !== 'parrot') {
     S.parrotStage = false;
     try { el.ring.classList.remove('parrot-open'); } catch (e) {}
@@ -429,6 +431,7 @@ function buildUI(ch) {
     case 'clock': return uiClock(ch);
     case 'speak': return uiSpeak(ch);
     case 'parrot': return uiParrot(ch);
+    case 'dialog': return uiDialog(ch);
     case 'shake': return uiShake(ch);
     case 'order': return uiOrder(ch);
     case 'task': return uiTask(ch);
@@ -1105,6 +1108,172 @@ function uiParrot(ch) {
   };
 
   manual.onclick = () => success();
+}
+
+/* ===========================================================
+   LA CONVERSATION
+   -----------------------------------------------------------
+   La voix parle, on répond, elle enchaîne — sans bouton à presser.
+   Le micro s'arme tout seul à la fin de chaque réplique, avec une
+   fenêtre courte : c'est ce qui crée la pression de la vidéo.
+   =========================================================== */
+function uiDialog(ch) {
+  let flow = Dialog.startFlow(ch);
+  let rec = null;
+  let armed = null;
+  let dead = false;
+
+  el.bubble.classList.add('dialog-mode');
+  el.q.textContent = ch.q;
+
+  el.zone.innerHTML =
+    '<div class="dialogbox" id="dlg-box">' +
+      '<div class="dlg-mood" id="dlg-mood">patiente</div>' +
+      '<div class="dlg-line" id="dlg-line">…</div>' +
+      '<div class="dlg-wave" id="dlg-wave"><i></i><i></i><i></i><i></i><i></i></div>' +
+    '</div>' +
+    '<p class="small muted center" id="dlg-heard" style="min-height:18px">Le micro se tend tout seul après chaque réplique.</p>' +
+    '<button class="talkbtn" id="dlg-mic">🎙 JE RÉPONDS</button>' +
+    '<button class="linkbtn" id="dlg-manual">Passer cette conversation</button>';
+
+  const box = $('#dlg-box'), line = $('#dlg-line'), wave = $('#dlg-wave'),
+    mood = $('#dlg-mood'), heard = $('#dlg-heard'), mic = $('#dlg-mic');
+
+  const stopListening = () => {
+    if (armed) { clearTimeout(armed); armed = null; }
+    if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
+    mic.classList.remove('listening');
+    mic.textContent = '🎙 JE RÉPONDS';
+    wave.classList.remove('on');
+  };
+
+  /** l'alarme dit sa réplique, puis écoute (ou enchaîne) */
+  const sayNode = node => {
+    if (dead || !S) return;
+    mood.textContent = node.mood || Dialog.moodOf(flow);
+    box.classList.remove('pulse');
+    void box.offsetWidth;
+    box.classList.add('pulse');
+    line.textContent = node.say;
+
+    const st = Store.get();
+    Voice.say(node.say, {
+      voice: S.alarm.voice,
+      settings: Object.assign({}, st.settings, { voiceRate: node.mood === 'pressée' ? 1.12 : 1 }),
+      duck: false
+    });
+
+    // durée estimée : le temps de la phrase + ce que le nœud autorise
+    const ms = Math.min(9000, 900 + node.say.length * 55);
+    const wait = node.auto ? ms + 250 : Math.max(ms + 1200, node.wait || 4000);
+
+    armed = setTimeout(() => {
+      if (dead || !S) return;
+      if (node.auto) {
+        const r = Dialog.advance(flow, '');
+        const next = Dialog.currentNode(flow);
+        if (next) sayNode(next);
+        else finishDialog(true);
+        void r;
+        return;
+      }
+      listen(node);
+    }, wait);
+  };
+
+  /** écoute pendant `node.wait` ms, puis juge */
+  const listen = node => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      heard.textContent = 'Pas de micro : la conversation continue, réponds à voix haute.';
+      // sans micro, on ne bloque pas : on compte comme un silence court
+      armed = setTimeout(() => {
+        const r = Dialog.advance(flow, '');
+        const next = Dialog.currentNode(flow);
+        if (next) sayNode(next); else finishDialog(false);
+        void r;
+      }, node.wait || 4000);
+      return;
+    }
+    try { rec = new SR(); } catch (e) { return; }
+    rec.lang = 'fr-FR';
+    rec.interimResults = false;
+    rec.maxAlternatives = 5;
+    mic.classList.add('listening');
+    mic.textContent = '● J\'ÉCOUTE…';
+    wave.classList.add('on');
+    Sound.duck((node.wait || 4000) + 800);
+
+    let done = false;
+    const judge = said => {
+      if (done || dead) return;
+      done = true;
+      clearTimeout(armed);
+      stopListening();
+      if (said) heard.textContent = '« ' + said + ' »';
+      const r = Dialog.advance(flow, said || '');
+      const next = Dialog.currentNode(flow);
+      if (r.verdict === 'good') { Sound.ui.ok(); vibrate(30); }
+      else if (r.verdict === 'bad') { Sound.ui.bad(); vibrate(40); }
+      if (next) setTimeout(() => sayNode(next), 260);
+      else finishDialog(r.verdict === 'good');
+    };
+
+    rec.onresult = e => {
+      const alts = [...e.results[0]].map(x => x.transcript);
+      // le meilleur candidat : celui que le graphe accepterait
+      const good = alts.find(a => Dialog.classify(node, a) === 'good');
+      judge(good || alts.sort((x, y) => y.length - x.length)[0]);
+    };
+    rec.onerror = () => judge('');
+    try { rec.start(); } catch (e) { judge(''); }
+
+    // la fenêtre se referme : silence comptabilisé
+    armed = setTimeout(() => judge(''), node.wait || 4000);
+  };
+
+  const finishDialog = won => {
+    if (dead) return;
+    dead = true;
+    stopListening();
+    // la mémoire de la conversation
+    try {
+      const st = Store.get();
+      if (!st.stats.dialog) st.stats.dialog = { gagnees: 0, perdues: 0 };
+      const r = Dialog.remember(won);
+      st.stats.dialog.gagnees += r.gagnees;
+      st.stats.dialog.perdues += r.perdues;
+      Store.save();
+    } catch (e) {}
+    setTimeout(() => {
+      if (S && S.list[S.index] === ch) {
+        el.bubble.classList.remove('dialog-mode');
+        good();
+      }
+    }, won ? 700 : 1500);
+  };
+
+  // on peut répondre au micro à la main si l'armement automatique rate
+  mic.onclick = () => {
+    const node = Dialog.currentNode(flow);
+    if (!node) return;
+    stopListening();
+    listen(node);
+  };
+  $('#dlg-manual').onclick = () => {
+    const node = Dialog.currentNode(flow);
+    Dialog.advance(flow, node && node.expect ? node.expect : '');
+    dead = true;
+    stopListening();
+    el.bubble.classList.remove('dialog-mode');
+    if (S && S.list[S.index] === ch) good();
+  };
+
+  // départ : la première réplique
+  setTimeout(() => {
+    const node = Dialog.currentNode(flow);
+    if (node) sayNode(node);
+  }, 700);
 }
 
 function uiShake(ch) {
