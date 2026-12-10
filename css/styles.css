@@ -316,3 +316,36 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .env span.ok{background:var(--ok-soft);color:#7ff0bd}
 .env span.no{background:rgba(255,46,84,.12);color:#ff9dae}
 footer.legal{margin:24px 0 0;text-align:center;font-size:11px;color:var(--dim-2);line-height:1.6}
+
+/* ===========================================================
+   PREUVE PHOTO (défis « tâches »)
+   =========================================================== */
+.proofwrap {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(6, 8, 18, .92);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px; animation: fadeIn .18s ease;
+}
+.proofcard {
+  width: 100%; max-width: 460px;
+  background: #101426; border: 1px solid rgba(255,255,255,.10);
+  border-radius: 20px; padding: 14px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.55);
+}
+.proofvideo {
+  width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+  border-radius: 14px; background: #05070f; display: block;
+}
+.proofhint {
+  font-size: 13px; color: #a9b1c9; text-align: center;
+  margin: 10px 0 12px; line-height: 1.35;
+}
+.proofbtns { display: flex; gap: 10px; }
+.proofbtns .btn { flex: 1; }
+.proofslot { display: flex; justify-content: center; margin: 4px 0 12px; }
+.proofthumb {
+  width: 148px; height: 110px; object-fit: cover;
+  border-radius: 12px; border: 2px solid #46d39a;
+  box-shadow: 0 8px 22px rgba(70,211,154,.28);
+}
+.proofslot:empty { display: none; }

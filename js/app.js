@@ -10,7 +10,7 @@ import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -548,6 +548,7 @@ function renderSettings() {
   $('#s-rate').value = st.settings.voiceRate;
   $('#s-volume').value = st.settings.volume;
   $('#s-sass').checked = st.settings.sass;
+  $('#s-proof').checked = st.settings.proof !== false;
   $('#s-mic').checked = st.settings.listenMic;
   $('#s-keepawake').checked = st.settings.keepAwake;
   $('#s-strict').checked = st.settings.strictMode;
@@ -588,6 +589,7 @@ function bindSettings() {
     Sound.ui.step();
   };
   $('#s-sass').onchange = e => { Store.get().settings.sass = e.target.checked; Store.save(); };
+  $('#s-proof').onchange = e => { Store.get().settings.proof = e.target.checked; Store.save(); };
   $('#s-mic').onchange = e => { Store.get().settings.listenMic = e.target.checked; Store.save(); };
   $('#s-keepawake').onchange = e => {
     Store.get().settings.keepAwake = e.target.checked; Store.save();

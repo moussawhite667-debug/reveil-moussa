@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "voix": "Moussa — voix enregistrée (fr-FR)",
+  "groupes": {
+    "phrase": {
+      "note": "clips autonomes, joués d'un seul bloc",
+      "cles": [
+        { "group": "wake",   "fichier": "voice/lines-wake.json" },
+        { "group": "wrong",  "fichier": "voice/lines-wrong.json" },
+        { "group": "right",  "fichier": "voice/lines-right.json" },
+        { "group": "close",  "fichier": "voice/lines-close.json" },
+        { "group": "snooze", "fichier": "voice/lines-snooze.json" }
+      ],
+      "generes": false
+    },
+    "question": {
+      "note": "questions de culture générale, lues d'un seul bloc",
+      "source": "js/challenges.js:QUIZ",
+      "fichier": "voice/questions.json",
+      "generes": false
+    },
+    "phrase_a_recopier": {
+      "note": "phrases d'orthographe",
+      "source": "js/challenges.js:SPELLING",
+      "fichier": "voice/spelling.json",
+      "generes": false
+    },
+    "traduction": {
+      "note": "mots à traduire, lus en français et en anglais",
+      "source": "js/challenges.js:TRANSLATIONS",
+      "fichier": "voice/translations.json",
+      "generes": false
+    },
+    "chiffre": {
+      "note": "chiffres 0-9, base de l'arithmétique parlée (assemblage sans montage audio)",
+      "fichier": "voice/digits.json",
+      "generes": false
+    },
+    "adresse": {
+      "note": "arithmétique par adresse : 337 questions (a op b) assemblées à la volée avec les chiffres",
+      "fichier": "voice/addresses.json",
+      "generes": false
+    }
+  },
+  "notes": [
+    "Limite : 10 clips de synthèse par tour de conversation.",
+    "Chiffres + adresses = 347 + 10 clips pour l'arithmétique : plus rentable que 1461 fichiers.",
+    "Tant qu'un extrait manque, l'app retombe proprement sur la voix du téléphone."
+  ]
+}

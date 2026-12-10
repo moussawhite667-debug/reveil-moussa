@@ -4,11 +4,14 @@ import android.app.Activity;
 import android.content.Intent;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.Manifest;
 import android.os.Build;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+
+import androidx.core.app.ActivityCompat;
 
 /** Réglages communs aux deux WebView (app + écran d'alarme). */
 public class WebViewSetup {
@@ -35,9 +38,13 @@ public class WebViewSetup {
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    request.grant(request.getResources());
-                }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return;
+                // micro (défis « dis-le à voix haute ») et caméra (preuves photo)
+                activity.runOnUiThread(() -> {
+                    ActivityCompat.requestPermissions(activity,
+                            new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 11);
+                });
+                request.grant(request.getResources());
             }
         });
 

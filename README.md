@@ -14,6 +14,15 @@ Et un **projet Android natif** qui sonne écran éteint, application fermée.
 
 ---
 
+## 📷 Photo à l'appui
+
+Les tâches du matin ne se cochent plus d'un simple doigt : **19 d'entre elles
+demandent une photo** prise sur le moment, caméra arrière. Lever le téléphone,
+cadrer le lit défait, la fenêtre ouverte ou le verre vide, c'est déjà se lever.
+
+Les photos restent sur l'appareil (aucun envoi). Le réglage « Photo à l'appui »
+permet de revenir à une simple case à cocher.
+
 ## 1. Ce que tu as dans le dossier
 
 ```

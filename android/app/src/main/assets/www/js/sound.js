@@ -79,6 +79,8 @@ async function loadBuffer(name) {
       return buffers[name];
     } catch (e) { buffers[name] = null; return null; }
   }
+  // version web déployée : aucun échantillon embarqué, on passe direct à la synthèse
+  if (window.__NO_SAMPLES__) { buffers[name] = null; return null; }
   try {
     const res = await fetch(FILES[name], { cache: 'force-cache' });
     if (!res.ok) throw new Error('http ' + res.status);

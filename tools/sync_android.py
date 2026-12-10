@@ -6,7 +6,7 @@ ANDROID = ROOT / 'android' / 'app' / 'src' / 'main'
 ASSETS = ANDROID / 'assets' / 'www'
 RAW = ANDROID / 'res' / 'raw'
 
-FILES = ['index.html', 'manifest.webmanifest', 'css', 'js', 'audio', 'icons']
+FILES = ['index.html', 'manifest.webmanifest', 'css', 'js', 'audio', 'icons', 'voice']
 
 if ASSETS.exists():
     shutil.rmtree(ASSETS)

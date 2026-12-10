@@ -124,6 +124,7 @@ export function defaults() {
       hardMode: false,
       penalties: true,
       sass: true,
+      proof: true,
       listenMic: false,
       keepAwake: true,
       vibrate: true,

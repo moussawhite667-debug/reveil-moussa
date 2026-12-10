@@ -3,6 +3,21 @@
    17 catégories · 5 niveaux · chronomètre · pénalités
    =========================================================== */
 
+const OPS_WORDS = { '+': 'plus', '\u2212': 'moins', '\u00d7': 'fois', '\u00f7': 'divisé par', '%': 'pour cent' };
+
+/** les tâches qui demandent une photo (liste tenue à part, sans import circulaire) */
+const PROOF_TASKS = [
+  'Me lever', 'Boire un grand verre d\'eau', 'Me brosser les dents', 'Ouvrir les rideaux',
+  'Poser le téléphone loin du lit', 'Me laver le visage à l\'eau froide', 'Faire mon lit',
+  'Mettre mes chaussures', 'Ouvrir la fenêtre et respirer 3 fois',
+  'Boire mon premier café ou mon thé', 'Prendre ma douche', 'Sortir de la chambre',
+  'Aller jusqu\'à la porte d\'entrée', 'Faire 15 squats', 'Faire 10 pompes',
+  'Regarder par la fenêtre et décrire le temps', 'Mettre mes habits de la journée',
+  'Marcher 20 pas dans la pièce', 'Boire de l\'eau et me regarder dans le miroir'
+];
+export function needsProof(task) { return PROOF_TASKS.includes(task); }
+export const PROOF_LIST = PROOF_TASKS;
+
 export const DIFFICULTIES = {
   1: { name: 'Facile',     timer: 0,  penalty: 0, extra: 0, hint: 'Sans chrono, erreurs gratuites' },
   2: { name: 'Normal',     timer: 0,  penalty: 0, extra: 0, hint: 'Sans chrono' },
@@ -190,9 +205,18 @@ export function mathChallenge(diff = 2) {
     const base = (2 + rnd(9)) * 20; res = Math.round(base * pct / 100); a = base; b = pct;
     q = `Combien font ${pct} % de ${base} ?`;
   }
+  // version parlée : la voix énonce les nombres, l'écran les masque
+  const speak = () => {
+    if (op === '%') return ['Combien font', String(b), 'pour cent de', String(a)];
+    return ['Combien font', String(a), OPS_WORDS[op], String(b)];
+  };
   return {
     type: 'math', category: 'math',
     q: q || `Combien font ${a} ${op} ${b} ?`,
+    maskedQ: op === '%'
+      ? `Combien font ${b} % de ${'•'.repeat(String(a).length)} ?`
+      : `Combien font ${'•'.repeat(String(a).length)} ${op} ${'•'.repeat(String(b).length)} ?`,
+    speak,
     answer: String(res)
   };
 }
@@ -377,15 +401,18 @@ export function shakeChallenge(diff = 2) {
   return { type: 'shake', category: 'shake', q: `Secoue le téléphone ${n} fois.`, answer: n };
 }
 
-export function taskChallenge(task) {
-  return { type: 'task', category: 'tasks', q: task, answer: 'done' };
+export function taskChallenge(task, opts = {}) {
+  return {
+    type: 'task', category: 'tasks', q: task, answer: 'done',
+    proof: opts.proof !== undefined ? !!opts.proof : needsProof(task)
+  };
 }
 
-export function fromCustom(c) {
+export function fromCustom(c, proofAllowed = true) {
   if (c.type === 'mc') {
     return { type: 'mc', category: 'quiz', q: c.q, answer: c.a, options: shuffle([c.a, ...(c.opts || [])]) };
   }
-  if (c.type === 'task') return taskChallenge(c.q);
+  if (c.type === 'task') return taskChallenge(c.q, { proof: proofAllowed });
   if (c.type === 'math') return { type: 'math', category: 'math', q: c.q, answer: c.a };
   return { type: 'text', category: 'quiz', q: c.q, answer: c.a };
 }
@@ -403,7 +430,8 @@ export function build(alarm, state) {
   const pool = [];
 
   const add = (fn, times = 1) => { for (let i = 0; i < times; i++) pool.push(fn()); };
-  const pushCustom = cat => custom.filter(c => c.category === cat).forEach(c => pool.push(fromCustom(c)));
+  const pushCustom = cat => custom.filter(c => c.category === cat)
+    .forEach(c => pool.push(fromCustom(c, !(state.settings && state.settings.proof === false))));
 
   if (cats.math) { add(() => mathChallenge(diff), 3); pushCustom('math'); }
   if (cats.quiz) { add(() => quizChallenge(diff), 2); pushCustom('quiz'); }
@@ -422,7 +450,10 @@ export function build(alarm, state) {
   if (cats.clock) { add(() => clockChallenge(diff), 2); }
   if (cats.speak) add(() => speakChallenge(), 2);
   if (cats.shake) add(() => shakeChallenge(diff), 1);
-  if (cats.tasks) shuffle(tasks).slice(0, 4).forEach(t => pool.push(taskChallenge(t)));
+  // les tâches avec preuve photo n'entrent que si le réglage est actif
+  const proofOn = !(state.settings && state.settings.proof === false);
+  if (cats.tasks) shuffle(tasks).slice(0, 4)
+    .forEach(t => pool.push(taskChallenge(t, { proof: proofOn && needsProof(t) })));
 
   if (!pool.length) pool.push(mathChallenge(diff));
 

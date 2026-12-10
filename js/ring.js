@@ -6,6 +6,7 @@ import * as Sound from './sound.js';
 import * as Voice from './voice.js';
 import * as Ch from './challenges.js';
 import * as Notify from './notify.js';
+import * as Proof from './proof.js';
 
 const $ = s => document.querySelector(s);
 
@@ -130,7 +131,8 @@ function showChallenge() {
   el.bubble.classList.remove('shake');
   el.hint.textContent = ch.hint || '';
   el.zone.innerHTML = '';
-  el.q.textContent = ch.type === 'task' ? 'Coche ce que tu as vraiment fait.'
+  el.q.textContent = ch.type === 'task'
+    ? (ch.proof ? 'Photo à l\'appui : montre que c\'est fait.' : 'Coche ce que tu as vraiment fait.')
     : (ch.maskedQ || ch.q);
 
   startCountdown(ch);
@@ -149,7 +151,10 @@ function speakQuestion(ch) {
   }
 
   let line = ch.q;
-  if (ch.type === 'task') line = 'Défi suivant. ' + ch.q + '. Fais-le vraiment.';
+  if (ch.type === 'task') {
+    line = 'Défi suivant. ' + ch.q + '.'
+      + (ch.proof ? ' Et je veux une photo. Sors le téléphone et prouve-le.' : ' Fais-le vraiment.');
+  }
   if (ch.type === 'stroop') line = 'Attention. Dis-moi la couleur de l\'encre, pas le mot.';
   if (ch.type === 'words') line = ch.q;
   Voice.say(line, { voice: S.alarm.voice, settings: st.settings });
@@ -577,6 +582,8 @@ function uiShake(ch) {
 }
 
 function uiTask(ch) {
+  if (ch.proof) { uiTaskProof(ch); return; }
+
   el.zone.innerHTML =
     '<div class="taskrow" id="ring-task"><div class="cb">✓</div><span>' + escapeHtml(ch.q) + '</span></div>' +
     '<p class="small muted center" style="margin:8px 0 12px">Coche quand c\'est vraiment fait.</p>' +
@@ -587,6 +594,35 @@ function uiTask(ch) {
     ok.disabled = !done;
     ok.style.opacity = done ? '1' : '.45';
     Sound.ui.tap();
+  };
+  ok.onclick = () => good();
+}
+
+/* tâche avec preuve photo : la case ne suffit plus */
+function uiTaskProof(ch) {
+  let shot = null;
+  el.zone.innerHTML =
+    '<div class="taskrow"><div class="cb">📷</div><span>' + escapeHtml(ch.q) + '</span></div>' +
+    '<p class="small muted center" style="margin:8px 0 12px">Prends la photo une fois la tâche faite. Elle reste sur ton téléphone.</p>' +
+    '<div id="proof-slot" class="proofslot"></div>' +
+    '<button class="btn primary" id="proof-cam">Prendre la photo</button>' +
+    '<button class="btn primary" id="ring-ok" disabled style="opacity:.45;margin-top:8px">Continuer</button>';
+
+  const ok = $('#ring-ok');
+  $('#proof-cam').onclick = async () => {
+    Sound.ui.tap();
+    try {
+      shot = await Proof.capture();
+      $('#proof-slot').innerHTML = Proof.thumbHTML(shot);
+      ok.disabled = false;
+      ok.style.opacity = '1';
+      Sound.ui.ok();
+      Voice.sayClip(['n018'], { duck: false });   // « Bien. »
+    } catch (e) {
+      if (String(e.message) === 'annulé') return;
+      $('#proof-slot').innerHTML =
+        '<p class="small center" style="color:#ff9b8a;margin:6px 0">' + escapeHtml(e.message) + '</p>';
+    }
   };
   ok.onclick = () => good();
 }

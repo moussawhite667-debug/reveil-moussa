@@ -1,0 +1,70 @@
+[
+ {
+  "group": "wake",
+  "text": "Je m'appelle Moussa et je suis ton réveil. On ne dort pas quand je parle."
+ },
+ {
+  "group": "wrong",
+  "text": "Faux."
+ },
+ {
+  "group": "wrong",
+  "text": "Non."
+ },
+ {
+  "group": "wrong",
+  "text": "Raté."
+ },
+ {
+  "group": "wrong",
+  "text": "Ce n'est pas ça."
+ },
+ {
+  "group": "wrong",
+  "text": "Pas du tout."
+ },
+ {
+  "group": "wrong",
+  "text": "Tu rêves encore."
+ },
+ {
+  "group": "wrong",
+  "text": "C'est le lit qui parle."
+ },
+ {
+  "group": "wrong",
+  "text": "Même endormi tu fais mieux."
+ },
+ {
+  "group": "right",
+  "text": "Bien."
+ },
+ {
+  "group": "right",
+  "text": "Voilà."
+ },
+ {
+  "group": "right",
+  "text": "C'est ça."
+ },
+ {
+  "group": "right",
+  "text": "Correct."
+ },
+ {
+  "group": "close",
+  "text": "Allez Moussa, je t'ouvre la journée. Ne me refais pas le coup de rester au lit."
+ },
+ {
+  "group": "snooze",
+  "text": "Je te donne une minute. Pas une de plus."
+ },
+ {
+  "group": "snooze",
+  "text": "Une minute. Et je reviens plus fort."
+ },
+ {
+  "group": "snooze",
+  "text": "D'accord. Une minute. Tu connais la suite."
+ }
+]
