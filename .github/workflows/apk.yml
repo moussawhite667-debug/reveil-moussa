@@ -72,7 +72,7 @@ jobs:
       - name: Mettre en place Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.9'
 
       # versionCode = numéro de build, qui ne fait que monter : c'est la
       # condition pour qu'Android accepte la mise à jour.
