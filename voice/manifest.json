@@ -11,12 +11,22 @@
   "moussa tu as trois secondes pour te reveiller correctement": "n006",
   "debout moussa c est reparti pour un tour": "n007",
   "c est bon moussa tu es reveille tu peux y aller je te libere": "n008",
-  "termine moussa tu as merite ta journee leve toi maintenant": "n009"
+  "termine moussa tu as merite ta journee leve toi maintenant": "n009",
+  "faux": "n010",
+  "non": "n011",
+  "rate": "n012",
+  "ce n est pas ca": "n013",
+  "pas du tout": "n014",
+  "tu reves encore": "n015",
+  "c est le lit qui parle": "n016",
+  "meme endormi tu fais mieux": "n017",
+  "bien": "n018",
+  "voila": "n019"
  },
  "mots": {},
  "stats": {
-  "clips_disponibles": 10,
-  "phrases_couvertes": 10,
+  "clips_disponibles": 20,
+  "phrases_couvertes": 20,
   "phrases_totales": 124
  }
 }
