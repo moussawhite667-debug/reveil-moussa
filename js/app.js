@@ -21,7 +21,7 @@ Dialog.setZingLevelSource(() => {
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.16.0';
+const VERSION = '1.16.1';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -583,8 +583,8 @@ function renderSettings() {
   $('#s-sass').checked = st.settings.sass;
   const zl = st.settings.zingLevel || 2;
   const zlab = $('#s-zing-label');
-  if (zlab) zlab.textContent = zl >= 3 ? 'Machiavélique : il vise là où ça fait mal'
-    : zl === 2 ? 'Venimeux : moqueur et direct' : 'Doux : taquin, jamais méchant';
+  if (zlab) zlab.textContent = zl >= 3 ? 'Il vise là où ça fait mal'
+    : zl === 2 ? 'Moqueur et direct' : 'Taquin, jamais méchant';
   [1, 2, 3].forEach(n => {
     const b = $('#s-zing-' + n);
     if (b) b.classList.toggle('ok', n === zl);
