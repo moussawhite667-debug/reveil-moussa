@@ -190,12 +190,18 @@ export function stopAlarm(keepGain = false) {
 }
 
 /** petite baisse temporaire du son (mode « je parle ») */
+/* le niveau de la sonnerie pendant qu'une voix parle */
+let duckLevel = 0.18;
+export function setDuckLevel(v) { duckLevel = Math.max(0, Math.min(0.6, v)); }
+
 export function duck(ms = 1600) {
   if (!alarmGain || !ctx) return;
   const t = ctx.currentTime;
   const cur = alarmGain.gain.value;
   alarmGain.gain.cancelScheduledValues(t);
-  alarmGain.gain.setValueAtTime(cur * 0.18, t);
+  // la sonnerie descend franchement sous la voix (18 % par défaut), puis
+  // remonte doucement : on doit entendre les mots, pas le bourdonnement
+  alarmGain.gain.setValueAtTime(cur * duckLevel, t);
   alarmGain.gain.linearRampToValueAtTime(cur, t + ms / 1000);
 }
 

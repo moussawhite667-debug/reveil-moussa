@@ -37,5 +37,14 @@
  "Réponds à voix haute.": "v06",
  "Répète après moi.": "v07",
  "Quelle heure est-il sur le cadran ?": "v08",
- "Dis-le à voix haute. Malgré lui.": "v09"
+ "Dis-le à voix haute. Malgré lui.": "v09",
+ "Ho ho ho, aide-moi !": "p00",
+ "Mais qui es-tu, toi ?": "p01",
+ "Je l'ai fait dans mes plumes !": "p02",
+ "Habitante de la nuit !": "p03",
+ "Wesh, c'est quoi ce réveil ?": "p05",
+ "Il a pondu un œuf.": "p06",
+ "Il s'est endormi en vol.": "p07",
+ "Deux neurones, un seul réveillé.": "p08",
+ "Même moi, j'articule mieux.": "p09"
 }

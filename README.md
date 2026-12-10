@@ -61,6 +61,17 @@ pas encore.
 
 ## 🔊 La voix, réglée comme un canal
 
+Ce qui a été corrigé en v1.13.0 :
+
+- **une seule voix** : elle est choisie une fois (français, masculine, la moins
+  métallique) et ne change plus d'une phrase à l'autre — c'était ça, le robot ;
+- **plus de chevauchement** : la question attend que la voix de lancement ait
+  fini (avant, un minuteur la posait à 5,2 s, en plein milieu) ;
+- **le perroquet a sa vraie voix** : 9 de ses répliques sont enregistrées, et il
+  n'utilise plus jamais la voix de Moussa ; s'il n'a pas de clip, il crie à
+  l'écran sans parler plutôt que d'ajouter une deuxième voix ;
+- **il baisse la sonnerie** le temps de son cri (elle passe à 18 % sous la voix).
+
 Un seul son parlé à la fois, et une seule chose à la fois :
 
 1. **l'énoncé du défi** d'abord — il a la parole, un verrou l'empêche d'être

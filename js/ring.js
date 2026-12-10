@@ -121,19 +121,50 @@ export async function start(alarm, cb) {
   // le cerveau explique sa décision : « je te connais maintenant, on monte d'un cran »
   const note = S && S.note;
   el.q.textContent = intro;
-  setTimeout(() => {
-    if (!S) return;
-    Voice.say(intro, { voice: alarm.voice, settings: st.settings, duck: false });
-  }, 850);
-  if (note) {
+  // Une seule chose à la fois : la réplique de lancement, puis l'annonce du
+  // cerveau SEULEMENT quand la première a fini. Avant, les deux partaient à
+  // 2,35 s d'écart et se marchaient dessus.
+  // le défi ne démarre JAMAIS sur un minuteur : il attend que la voix se taise.
+  // (C'était le chevauchement : la question tombait à 5,2 s pile, en plein
+  // milieu de la réplique de lancement.)
+  let started = false;
+  let fallback = null;
+  const begin = () => {
+    if (started || !S) return;
+    started = true;
+    if (fallback) { clearTimeout(fallback); fallback = null; }
+    // on laisse la voix finir de résonner avant de poser la question
     setTimeout(() => {
       if (!S) return;
-      el.hint.textContent = note;
-      Voice.say(note, { voice: alarm.voice, settings: st.settings, duck: false });
-    }, 3200);
-  }
+      Voice.silence();          // aucune autre voix ne traîne
+      showChallenge();
+    }, 420);
+  };
 
-  setTimeout(() => { if (S) showChallenge(); }, note ? 5200 : 2600);
+  setTimeout(() => {
+    if (!S) return;
+    Voice.say(intro, {
+      voice: alarm.voice,
+      settings: st.settings,
+      duck: false,
+      onEnd: () => {
+        if (!S) return;
+        if (!note) { begin(); return; }
+        el.hint.textContent = note;
+        Voice.say(note, {
+          voice: alarm.voice,
+          settings: st.settings,
+          duck: false,
+          onEnd: begin
+        });
+        fallback = setTimeout(begin, 9000);
+      }
+    });
+  }, 850);
+  // filet de sécurité : si la voix est muette, on ne reste pas bloqué
+  // filet de sécurité : seulement si la voix n'a jamais rendu la parole
+  fallback = setTimeout(() => { if (!started) begin(); }, note ? 12000 : 8000);
+
 }
 
 function renderProgress() {
@@ -177,7 +208,9 @@ function showChallenge() {
 function speakQuestion(ch) {
   const st = Store.get();
   if (S.alarm.voice === 'text') return;
-  // l'énoncé a la parole : le perroquet et les vannes attendent leur tour
+  // l'énoncé a la parole : il coupe ce qui traîne, et le perroquet comme les
+  // vannes attendent leur tour
+  Voice.silence();
   Voice.hold(6500);
 
   // calcul mental : les nombres sont dits par la voix enregistrée (chiffre par
@@ -380,7 +413,8 @@ function bad(msg, keepAnswer) {
   if (S.list[S.index] && S.list[S.index].type === 'parrot') S.parrotFails = (S.parrotFails || 0) + 1;
   const line = withSass(msg || Ch.pick(Store.LINES.wrong));
   el.hint.textContent = line;
-  // la vanne ne double jamais la question : elle attend son tour
+  // la vanne ne double jamais la question : elle attend son tour, et elle
+  // remplace le perroquet au lieu de s'ajouter à lui
   Voice.whenFree(() => {
     if (!S) return;
     Voice.say(line, { voice: S.alarm.voice, settings: st.settings });
@@ -981,15 +1015,29 @@ function uiParrot(ch) {
       const sv = birdEl.querySelector('svg');
       if (sv) { sv.classList.remove('talk'); void sv.getBoundingClientRect(); sv.classList.add('talk'); }
     } catch (e) {}
-    // il crie PENDANT le défi, donc il ne doit pas se superposer à l'énoncé :
-    // s'il y a un énoncé en cours, il garde son cri à l'écran et se tait
+    // Il crie PENDANT le défi. Deux règles :
+    //   - jamais deux voix en même temps : si la voix de Moussa parle, il se
+    //     contente de crier à l'écran ;
+    //   - jamais avec la voix de Moussa : il a la sienne (les clips du
+    //     perroquet s'il existe, sinon la synthèse, plus basse et plus petite).
     try {
-      if (!Voice.busy()) {
-        Voice.say(line, {
-          voice: 'normal',
-          settings: Object.assign({}, Store.get().settings, { voicePitch: pitch || 1.5, voiceRate: 1.15 }),
-          duck: false
-        });
+      if (!Voice.busy() && ch.parrot) {
+        const clip = Voice.clipFor(line);
+        if (clip) {
+          // sa vraie voix : un clip enregistré, plus bas que Moussa, et il
+          // baisse la sonnerie le temps de son cri
+          try { Sound.duck(900); } catch (e) {}
+          Voice.playIds([clip], { volume: 0.5 });
+        } else if (Voice.canSpeak()) {
+          Voice.say(line, {
+            voice: 'normal',
+            volume: 0.4,
+            settings: Object.assign({}, Store.get().settings, { voicePitch: pitch || 1.35, voiceRate: 1.05 }),
+            duck: false
+          });
+        }
+        // sinon : il crie à l'écran, sans voix. Mieux vaut son cri écrit
+        // qu'une deuxième voix robotique par-dessus celle de Moussa.
       }
     } catch (e) {}
   };
@@ -1008,7 +1056,7 @@ function uiParrot(ch) {
     yelling = setInterval(shout, gap || ch.gap);
   };
   if (ch.parrot) {
-    setTimeout(shout, 400);
+    setTimeout(shout, 600);
     restartYelling(ch.gap);
     if (ch.mood && Bird.MOODS[ch.mood]) setMood(ch.mood);
   } else {
@@ -1392,9 +1440,12 @@ function onSnooze() {
     Sound.gong();
     const line = Ch.pick(Store.LINES.wake).replace('Moussa', name());
     el.q.textContent = line;
-    Voice.say(line, { voice: S.alarm.voice, settings: st.settings, duck: false });
     el.zone.innerHTML = '';
-    setTimeout(() => { if (S) showChallenge(); }, 2200);
+    // la question attend la fin de la réplique, jamais un minuteur
+    let done = false;
+    const go = () => { if (done || !S) return; done = true; Voice.silence(); showChallenge(); };
+    Voice.say(line, { voice: S.alarm.voice, settings: st.settings, duck: false, onEnd: go });
+    setTimeout(go, 6000);
   }, secs * 1000);
 }
 

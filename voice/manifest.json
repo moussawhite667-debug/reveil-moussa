@@ -47,7 +47,16 @@
   "reponds a voix haute": "v06",
   "repete apres moi": "v07",
   "quelle heure est il sur le cadran": "v08",
-  "dis le a voix haute malgre lui": "v09"
+  "dis le a voix haute malgre lui": "v09",
+  "ho ho ho aide moi": "p00",
+  "mais qui es tu toi": "p01",
+  "je l ai fait dans mes plumes": "p02",
+  "habitante de la nuit": "p03",
+  "wesh c est quoi ce reveil": "p05",
+  "il a pondu un uf": "p06",
+  "il s est endormi en vol": "p07",
+  "deux neurones un seul reveille": "p08",
+  "meme moi j articule mieux": "p09"
  },
  "mots": {
   "zero": "d0",
@@ -79,8 +88,8 @@
   "9": "d9"
  },
  "stats": {
-  "clips_disponibles": 50,
-  "phrases_couvertes": 39,
+  "clips_disponibles": 59,
+  "phrases_couvertes": 48,
   "phrases_totales": 156
  }
 }

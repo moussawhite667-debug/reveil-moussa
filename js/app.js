@@ -14,7 +14,7 @@ import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -405,6 +405,7 @@ function bindEditor() {
   $('#e-preview').onclick = () => {
     Sound.unlock();
     const st = Store.get();
+    Voice.silence();
     Voice.say('Moussa. Debout. Voici comment je vais te parler demain matin.', {
       voice: editing.voice, settings: st.settings, duck: false
     });
@@ -590,10 +591,14 @@ function renderSettings() {
   $('#s-notify').textContent = perm === 'granted' ? 'OK' : 'Autoriser';
   $('#s-notify').disabled = perm === 'granted';
 
-  const v = Voice.pickVoice('deep');
-  $('#voice-info').textContent = v
-    ? 'Voix utilisée : ' + v.name + ' (' + v.lang + ')'
-    : 'Aucune voix française détectée sur cet appareil : le texte s\'affichera sans être lu.';
+  // on affiche LA voix retenue (la même pour toute l'app), pas une voix tirée au sort
+  const vn = Voice.voiceName();
+  const clips = Voice.clipCount();
+  $('#voice-info').textContent = vn
+    ? 'Voix : ' + vn + ' · ' + clips + ' phrases enregistrées'
+    : (clips
+        ? 'Voix du téléphone absente : les ' + clips + ' phrases enregistrées parlent à sa place.'
+        : 'Aucune voix sur cet appareil : les textes s\'affichent sans être lus.');
 }
 
 function bindSettings() {
@@ -606,7 +611,8 @@ function bindSettings() {
     const st = Store.get();
     st.settings.voicePitch = +e.target.value; Store.save();
     Sound.duck(300);
-    Voice.say('Voilà ma voix, ' + st.name + '.', { voice: 'deep', settings: st.settings, duck: false });
+    Voice.silence();
+  Voice.say('Voilà ma voix, ' + st.name + '.', { voice: 'deep', settings: st.settings, duck: false });
   };
   $('#s-rate').oninput = e => {
     const st = Store.get();
@@ -635,7 +641,8 @@ function bindSettings() {
   $('#s-test-voice').onclick = async () => {
     await Sound.unlock();
     // extrait de la vraie voix, avec repli sur la phrase de démonstration
-    if (Voice.sayClip(['n003'], { duck: false })) return;
+    Voice.silence();
+  if (Voice.sayClip(['n003'], { duck: false })) return;
     Voice.say('Moussa. Debout. C\'est moi qui commande le matin.', {
       voice: 'deep', settings: Store.get().settings, duck: false
     });
@@ -964,7 +971,8 @@ function bindOnboarding() {
   $('#onb-sound').onclick = async () => {
     await Sound.unlock();
     Sound.ui.ok();
-    Voice.say('Voilà ma voix. Je suis Moussa, et je ne te lâcherai pas.', {
+    Voice.silence();
+  Voice.say('Voilà ma voix. Je suis Moussa, et je ne te lâcherai pas.', {
       voice: 'deep', settings: Store.get().settings, duck: false
     });
     $('#onb-sound').classList.add('ok');
@@ -1001,6 +1009,7 @@ function finishOnboarding() {
   $('#onb').classList.remove('on');
   renderAll();
   Sound.ui.done();
+  Voice.silence();
   Voice.say('Parfait ' + st.name + '. Ton réveil est prêt. À demain matin.', {
     voice: 'deep', settings: st.settings, duck: false
   });

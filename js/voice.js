@@ -81,6 +81,12 @@ function key(text) {
 
 /** joue les clips d'un tableau d'identifiants, l'un après l'autre */
 function playChain(ids, o = {}, onFail) {
+  // un clip déjà en train de jouer : on le laisse finir son mot, sinon chaque
+  // nouvelle pièce coupe la précédente (c'était le « ka-ka-ka » du calcul)
+  if (currentClip && !currentClip.paused && currentClip.readyState >= 2) {
+    // même chaîne en cours : on ne relance pas
+    return true;
+  }
   stopClip();
   // jamais les deux ensemble — sauf quand on enchaîne volontairement
   if (synth && o.interrupt !== false) { try { synth.cancel(); } catch (e) {} }
@@ -100,7 +106,7 @@ function playChain(ids, o = {}, onFail) {
     }
     const a = new Audio(CLIP_DIR + list[i++] + '.mp3');
     a.preload = 'auto';
-    a.volume = 1;
+    a.volume = o.volume == null ? 1 : Math.max(0, Math.min(1, o.volume));
     currentClip = a;
     const fail = () => {
       // un clip manquant ne doit jamais bloquer la sonnerie :
@@ -144,6 +150,45 @@ const WARM_FR = ['thomas', 'gilles', 'paul', 'henri', 'albert'];
 
 export function supported() { return !!synth; }
 
+/* ===========================================================
+   UNE SEULE VOIX
+   -----------------------------------------------------------
+   Le robot, c'était ça : la voix était choisie à chaque phrase,
+   et le classement pouvait changer (voix féminine, voix par défaut
+   du téléphone, « Google français » sans accent). Le même texte
+   pouvait donc sortir avec deux timbres différents dans la même
+   alerte. On la choisit UNE fois, on la garde, et on ne la change
+   que si elle disparaît.
+   =========================================================== */
+let theVoice = null;
+
+/** choisit la voix française définitive (une fois), la garde, la retourne */
+export function theVoiceNow() {
+  if (theVoice) return theVoice;
+  const list = (synth && synth.getVoices()) || [];
+  const fr = list.filter(v => /^fr/i.test(v.lang));
+  if (!fr.length) return null;
+  const prefer = ['thomas', 'daniel', 'gilles', 'paul', 'henri', 'albert', 'moussa'];
+  let best = null, score = -1;
+  fr.forEach(v => {
+    const n = (v.name || '').toLowerCase();
+    let s = 0;
+    prefer.forEach((p, i) => { if (n.includes(p)) s = Math.max(s, 100 - i); });
+    if (/fr[-_]fr/i.test(v.lang)) s += 6;
+    if (/female|femme|amelie|audrey|marie|julie|aurelie/i.test(n)) s -= 40;
+    if (/google/i.test(n)) s -= 12;                 // souvent la plus « robot »
+    if (s > score) { score = s; best = v; }
+  });
+  theVoice = best || fr[0];
+  return theVoice;
+}
+
+/** le nom de la voix utilisée, pour les réglages */
+export function voiceName() {
+  const v = theVoiceNow();
+  return v ? v.name : '';
+}
+
 /** y a-t-il vraiment une voix pour parler ? (certains téléphones n'en ont aucune) */
 export function canSpeak() {
   try {
@@ -153,6 +198,16 @@ export function canSpeak() {
 }
 
 export function loadVoices() {
+  if (synth && synth.addEventListener) {
+    try {
+      synth.addEventListener('voiceschanged', () => {
+        theVoice = null;            // la liste a changé : on re-choisit UNE fois
+        theVoiceNow();
+      });
+    } catch (e) {}
+  }
+  // dès que la liste du système est prête, on fige notre voix
+  setTimeout(() => { try { theVoice = null; theVoiceNow(); } catch (e) {} }, 300);
   if (!synth) return Promise.resolve([]);
   return new Promise(resolve => {
     const take = () => {
@@ -262,14 +317,17 @@ function synthSay(text, o = {}) {
   speaking = true;
   if (o.interrupt !== false) { try { synth.cancel(); } catch (e) {} }
   if (o.duck !== false) Sound.duck(1400 + String(text).length * 45);
+  // volume demandé (les cris du perroquet sont plus bas que la voix de Moussa)
+  const vol = o.volume == null ? 1 : Math.max(0, Math.min(1, o.volume));
 
   const u = new SpeechSynthesisUtterance(String(text));
-  const v = pickVoice(o.voice === 'normal' ? 'normal' : 'deep');
+  const v = theVoiceNow();
   if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'fr-FR'; }
   const p = profile(o.voice, o.settings);
-  u.rate = p.rate;
-  u.pitch = p.pitch;
-  u.volume = 1;
+  // débit borné : au-delà de 1.25 la synthèse devient métallique
+  u.rate = Math.max(0.7, Math.min(1.25, p.rate));
+  u.pitch = Math.max(0.25, Math.min(1.6, p.pitch));
+  u.volume = vol;
 
   let done = false;
   const finish = () => {
