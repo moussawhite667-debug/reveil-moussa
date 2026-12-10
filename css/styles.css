@@ -772,3 +772,20 @@ footer.legal{margin:24px 0 0;text-align:center;font-size:11px;color:var(--dim-2)
 .envrow b.ok{color:#7ff0bd}
 .envrow b.amber{color:var(--amber)}
 .envrow b.muted{color:var(--dim)}
+
+/* --- LE SERMENT : les mots s'allument pendant qu'on parle --- */
+.serment{position:relative;margin:0 0 14px;padding:26px 18px 22px;border-radius:22px;text-align:center;
+  background:radial-gradient(120% 90% at 50% 0%,rgba(255,46,84,.14),transparent 62%),linear-gradient(180deg,#151a28,#0b0e16);
+  border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 -30px 50px #00000073}
+.serment .lg{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;
+  color:#ffb0bd;background:#ff2e5424;border:1px solid rgba(255,46,84,.28);padding:4px 10px;border-radius:999px;margin-bottom:14px}
+.serment .phrase{font-size:clamp(19px,5.6vw,27px);font-weight:850;line-height:1.32;letter-spacing:-.02em;color:#5b6480}
+.serment .phrase b{color:#ffd166;font-weight:850;transition:color .12s ease,text-shadow .12s ease}
+.serment .phrase b.said{color:#fff;text-shadow:0 0 22px rgba(255,209,102,.5)}
+.serment .phrase b.here{color:#ffd166;text-shadow:0 0 18px rgba(255,209,102,.75);animation:herePulse .8s ease-in-out infinite}
+@keyframes herePulse{0%,to{opacity:1}50%{opacity:.55}}
+.serment.done{animation:sermentDone .6s cubic-bezier(.2,.9,.2,1)}
+@keyframes sermentDone{0%{transform:scale(1)}40%{transform:scale(1.03)}to{transform:scale(1)}}
+.serment-bar{height:6px;border-radius:99px;background:var(--panel-3);overflow:hidden;margin:16px 6px 0}
+.serment-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#ffd166,#ff8a3d);transition:width .25s ease}
+.serment-count{font-size:11.5px;font-weight:700;color:var(--dim);text-align:center;margin:8px 0 0}

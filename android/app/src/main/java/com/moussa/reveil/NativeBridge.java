@@ -79,7 +79,8 @@ public class NativeBridge {
                         o.optInt("minute", 0),
                         o.optString("label", "Réveil"),
                         o.optString("days", "1,2,3,4,5"),
-                        o.optBoolean("enabled", true)));
+                        o.optBoolean("enabled", true),
+                        o.optString("sound", "soft")));
             }
             AlarmStore.save(activity, list);
             AlarmScheduler.scheduleAll(activity);

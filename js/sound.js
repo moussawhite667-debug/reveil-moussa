@@ -18,8 +18,26 @@ const FILES = {
   soft: 'audio/alarm-soft.wav',
   hard: 'audio/alarm-hard.wav',
   gong: 'audio/gong.wav',
-  tick: 'audio/tick.wav'
-};
+  tick: 'audio/tick.wav',
+  bell: 'audio/alarm-bell.wav',
+  beeps: 'audio/alarm-beeps.wav',
+  rise: 'audio/alarm-rise.wav',
+  siren: 'audio/alarm-siren.wav',
+  drum: 'audio/alarm-drum.wav'
+}
+
+/* les neuf sonneries, du plus doux au plus énergique — pour l'écran de choix */
+export const SOUND_LIST = [
+  { id: 'soft', label: 'Doux', note: 'une nappe qui monte' },
+  { id: 'bell', label: 'Cloche', note: 'claire, franche' },
+  { id: 'beeps', label: 'Bips', note: 'sec, trois temps' },
+  { id: 'rise', label: 'Montée', note: 'six notes qui grimpent' },
+  { id: 'gong', label: 'Gong', note: 'grave, long' },
+  { id: 'drum', label: 'Tambour', note: 'un coup, puis un autre' },
+  { id: 'hard', label: 'Fort', note: 'agressif tout de suite' },
+  { id: 'siren', label: 'Sirène', note: 'impossible d\'ignorer' },
+  { id: 'tick', label: 'Tic-tac', note: 'le temps qui passe' }
+];;
 
 export function context() {
   if (!ctx) {

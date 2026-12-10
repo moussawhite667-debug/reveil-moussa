@@ -12,6 +12,7 @@ import * as Ch from './challenges.js';
 import * as Notify from './notify.js';
 import * as Ring from './ring.js';
 import * as Dialog from './dialog.js';
+import * as Serment from './serment.js';
 
 // le dialogue lit le niveau de vannes choisi dans les réglages
 Dialog.setZingLevelSource(() => {
@@ -21,7 +22,7 @@ Dialog.setZingLevelSource(() => {
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.17.1';
+const VERSION = '1.18.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -178,6 +179,8 @@ function renderAll() {
   safe(renderActivity, 'activity');
   safe(renderSettings, 'settings');
   safe(renderEnv, 'env');
+  // une alarme a-t-elle été fermée sans être coupée ? elle revient.
+  try { Ring.checkRelance(); } catch (e) {}
   safe(updateBanners, 'banners');
 }
 
@@ -580,6 +583,15 @@ function renderSettings() {
   $('#s-pitch').value = st.settings.voicePitch;
   $('#s-rate').value = st.settings.voiceRate;
   $('#s-volume').value = st.settings.volume;
+  const srm = $('#s-serment');
+  if (srm) srm.value = st.settings.serment || '';
+  const srmInfo = $('#s-serment-info');
+  if (srmInfo) {
+    const n = Serment.stats(st);
+    srmInfo.textContent = n.tenus
+      ? 'Ton serment tenu ' + n.tenus + ' fois.' + (n.dernier ? ' Dernier : « ' + n.dernier.phrase + ' »' : '')
+      : 'Aucun serment tenu pour le moment. Il sera demandé en premier, à chaque réveil.';
+  }
   $('#s-sass').checked = st.settings.sass;
   const zl = st.settings.zingLevel || 2;
   const zlab = $('#s-zing-label');
@@ -640,6 +652,42 @@ function bindSettings() {
     Sound.ui.step();
   };
   $('#s-sass').onchange = e => { Store.get().settings.sass = e.target.checked; Store.save(); };
+
+  const saveSerment = () => {
+    const v = ($('#s-serment').value || '').trim();
+    if (v.length < 8) { toast('Ta phrase doit faire au moins huit caractères.'); return; }
+    Store.get().settings.serment = v;
+    // on l'assigne aussi au réveil principal, pour que le cerveau la voie
+    const st2 = Store.get();
+    if (st2.alarms[0]) st2.alarms[0].serment = v;
+    Store.save();
+    toast('Serment enregistré. Il sera demandé en premier demain matin.', 3200);
+    renderSettings();
+  };
+  const sSave = $('#s-serment-save');
+  if (sSave) sSave.onclick = saveSerment;
+  const sLib = $('#s-serment-lib');
+  if (sLib) sLib.onclick = () => {
+    const box = $('#s-serment-list');
+    if (!box) return;
+    box.classList.toggle('hidden');
+    if (box.dataset.built) return;
+    box.dataset.built = '1';
+    const fam = { motivation: 'Motivation', discipline: 'Discipline', identite: 'Identité' };
+    box.innerHTML = Object.keys(Serment.SERMENTS).map(k =>
+      '<p class="tiny muted" style="margin:12px 0 6px;text-transform:uppercase;letter-spacing:.1em">' + fam[k] + '</p>' +
+      Serment.SERMENTS[k].map((ph, i) =>
+        '<button class="btn small" data-ph="' + escapeHtml(ph) + '" style="width:100%;text-align:left;margin-bottom:6px;justify-content:flex-start;font-weight:600">' +
+        escapeHtml(ph) + '</button>').join('')
+    ).join('');
+    box.querySelectorAll('button[data-ph]').forEach(b => {
+      b.onclick = () => {
+        $('#s-serment').value = b.dataset.ph;
+        box.classList.add('hidden');
+        Voice.say(b.dataset.ph, { settings: Store.get().settings, duck: true });
+      };
+    });
+  };
   [1, 2, 3].forEach(n => {
     const b = $('#s-zing-' + n);
     if (b) b.onclick = () => {
@@ -1009,7 +1057,7 @@ function syncNative() {
     const st = Store.get();
     const list = st.alarms.map((a, i) => {
       const [h, m] = a.time.split(':').map(Number);
-      return { id: i + 1, hour: h, minute: m, label: a.label || 'Réveil', days: (a.days || []).join(','), enabled: !!a.enabled };
+      return { id: i + 1, hour: h, minute: m, label: a.label || 'Réveil', days: (a.days || []).join(','), enabled: !!a.enabled, sound: a.sound || 'soft' };
     });
     window.Native.setAlarms(JSON.stringify(list));
   } catch (e) { /* ignore */ }

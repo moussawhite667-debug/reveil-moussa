@@ -23,6 +23,9 @@ import android.os.Vibrator;
  */
 public class AlarmService extends Service {
 
+    /** sonnerie demandée par le réveil */
+    private String sound = null;
+
     public static final String CHANNEL = "moussa_alarm";
     public static final int NOTIF_ID = 42;
     public static final String ACTION_STOP = "com.moussa.reveil.STOP";
@@ -52,6 +55,7 @@ public class AlarmService extends Service {
             return START_NOT_STICKY;
         }
 
+        sound = intent != null ? intent.getStringExtra("sound") : null;
         String label = intent != null ? intent.getStringExtra("label") : null;
         if (label == null) label = "Réveil";
         int hour = intent != null ? intent.getIntExtra("hour", 7) : 7;
@@ -134,6 +138,25 @@ public class AlarmService extends Service {
      *  - on coupe le mode silencieux le temps de la sonnerie et on pousse le
      *    volume alarme au maximum, puis on remet tout en place.
      */
+    /** la sonnerie choisie par l'utilisateur, avec repli sur la douce */
+    private int resFor(String s) {
+        if (s == null) return R.raw.alarm_soft;
+        try {
+            switch (s) {
+                case "bell": return R.raw.alarm_bell;
+                case "beeps": return R.raw.alarm_beeps;
+                case "rise": return R.raw.alarm_rise;
+                case "siren": return R.raw.alarm_siren;
+                case "drum": return R.raw.alarm_drum;
+                case "hard": return R.raw.alarm_hard;
+                case "gong": return R.raw.gong;
+                default: return R.raw.alarm_soft;
+            }
+        } catch (Exception e) {
+            return R.raw.alarm_soft;
+        }
+    }
+
     private void playSound() {
         try {
             audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
@@ -146,7 +169,7 @@ public class AlarmService extends Service {
                     audio.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
                 }
             }
-            int res = R.raw.alarm_soft;
+            int res = resFor(sound);
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)

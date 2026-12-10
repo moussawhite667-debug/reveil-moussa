@@ -48,11 +48,13 @@ export const CATEGORIES = {
   speak:     { label: 'Parler à voix haute',  icon: '🎙', hint: 'Le réveil t\'écoute (micro)' },
   parrot:    { label: 'Le perroquet',         icon: '🦜', hint: 'Répéter pendant qu\'il crie par-dessus' },
   dialog:    { label: 'La conversation',      icon: '🗣', hint: 'Une voix qui discute, coupe la parole et se moque' },
+  serment:   { label: 'Le serment',           icon: '🕯', hint: 'Dire sa propre phrase, mot par mot, pour couper l\'alarme' },
   shake:     { label: 'Secouer le téléphone', icon: '📳', hint: 'Sortir du lit, littéralement' },
   tasks:     { label: 'Tâches du matin',      icon: '✅', hint: 'Cocher ce qui est vraiment fait' }
 };
 
 import * as Dialog from './dialog.js';
+import * as Serment from './serment.js';
 
 /* ===========================================================
    QUESTIONS — 3 niveaux
@@ -468,6 +470,7 @@ export function build(alarm, state) {
     add(() => _parrotChallenge(diff, state), 2);
   }
   if (cats.dialog) { add(() => Dialog.pickDialog(diff), 2); }
+  if (cats.serment) { add(() => sermentChallenge(state_), 3); }
   if (cats.shake) add(() => shakeChallenge(diff), 1);
   // les tâches avec preuve photo n'entrent que si le réglage est actif
   const proofOn = !(state.settings && state.settings.proof === false);
@@ -642,4 +645,15 @@ export function voiceHint(ch) {
   if (ch.category === 'translation') return 'Dis la traduction à voix haute.';
   if (ch.category === 'count' || ch.category === 'logic') return 'Dis le nombre à voix haute.';
   return 'Réponds à voix haute.';
+}
+
+/* LE SERMENT : la phrase de la personne, celle du jour, ou celle du réveil */
+export function sermentChallenge(state_) {
+  const st = state_ || {};
+  const phrase = Serment.sermentFor(st.alarm || {}, new Date());
+  return {
+    type: 'serment', category: 'serment',
+    q: 'Dis ton serment pour couper l\'alarme',
+    phrase, answer: phrase, need: 1
+  };
 }

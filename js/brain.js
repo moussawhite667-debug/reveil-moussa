@@ -174,13 +174,29 @@ export function plan(alarm, state, now = new Date()) {
 
   // ordre : on ne commence pas par une tâche (il faut d'abord le réveiller),
   // et les défis les plus « réveillants » passent devant.
+  // Le serment, lui, passe TOUJOURS en premier : c'est l'engagement qu'on a
+  // pris la veille, avant tout le reste. S'il est déjà dans la liste, on le
+  // remonte ; s'il manque et que la catégorie est active, on l'ajoute.
+  const wantsSerment = !!(alarm.categories && alarm.categories.serment);
+  if (wantsSerment && !list.some(ch => ch.type === 'serment')) {
+    try { list.unshift(Ch.sermentChallenge({ alarm, settings: state.settings })); } catch (e) { }
+  }
+  if (list.some(ch => ch.type === 'serment')) {
+    const i = list.findIndex(ch => ch.type === 'serment');
+    if (i > 0) { const [srm] = list.splice(i, 1); list.unshift(srm); }
+  }
+
   const weight = ch => {
+    if (ch.type === 'serment') return 0;
     if (ch.type === 'task') return 9;
     if (ch.type === 'shake') return 1;
     if (ch.type === 'math') return 2;
     if (ch.type === 'memory' || ch.type === 'sequence') return 3;
     return 5;
   };
+  // on garde le serment en tête s'il existe : il n'entre pas dans le tri
+  const hasSrm = list.length && list[0].type === 'serment';
+  const srm = hasSrm ? [list.shift()] : [];
   const first = list.findIndex(ch => ch.type !== 'task');
   if (first > 0) {
     const [t] = list.splice(first, 1);
@@ -192,7 +208,7 @@ export function plan(alarm, state, now = new Date()) {
     .sort((a, b) => (a.w - b.w) || (a.i - b.i))
     .map(o => o.ch);
 
-  list = head.concat(tail);
+  list = srm.concat(head, tail);
 
   return {
     list,

@@ -119,7 +119,12 @@ def main():
     RAW.mkdir(parents=True, exist_ok=True)
     for name, out in [('alarm-soft.wav', 'alarm_soft.wav'),
                       ('alarm-hard.wav', 'alarm_hard.wav'),
-                      ('gong.wav', 'gong.wav')]:
+                      ('gong.wav', 'gong.wav'),
+                      ('alarm-bell.wav', 'alarm_bell.wav'),
+                      ('alarm-beeps.wav', 'alarm_beeps.wav'),
+                      ('alarm-rise.wav', 'alarm_rise.wav'),
+                      ('alarm-siren.wav', 'alarm_siren.wav'),
+                      ('alarm-drum.wav', 'alarm_drum.wav')]:
         src = ROOT / 'audio' / name
         if src.exists():
             shutil.copy2(src, RAW / out)

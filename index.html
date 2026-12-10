@@ -118,9 +118,16 @@
       </div>
       <div class="setting">
         <div class="txt"><b>Sonnerie</b><span>Douce, ou agressive</span></div>
-        <select id="e-sound" style="width:132px;padding:10px">
+        <select id="e-sound" style="width:150px;padding:10px">
           <option value="soft">Douce</option>
+          <option value="bell">Cloche</option>
+          <option value="beeps">Bips</option>
+          <option value="rise">Montée</option>
+          <option value="gong">Gong</option>
+          <option value="drum">Tambour</option>
           <option value="hard">Forte</option>
+          <option value="siren">Sirène</option>
+          <option value="tick">Tic-tac</option>
         </select>
       </div>
       <div class="setting">
@@ -284,6 +291,18 @@
         <div class="txt"><b>Mode strict</b><span>Aucun report possible, jamais</span></div>
         <label class="sw"><input type="checkbox" id="s-strict"><i></i></label>
       </div>
+
+    <div class="card">
+      <h2>Ton serment</h2>
+      <p class="small" style="margin-bottom:12px">La phrase que tu dois prononcer pour couper l'alarme. La tienne, pas la mienne.</p>
+      <input type="text" id="s-serment" maxlength="90" placeholder="Je me lève et je tiens ma parole">
+      <div class="row" style="gap:8px;margin-top:10px">
+        <button class="btn small" id="s-serment-save" style="flex:1">Enregistrer</button>
+        <button class="btn small" id="s-serment-lib" style="flex:1">Parcourir</button>
+      </div>
+      <div id="s-serment-list" class="hidden" style="margin-top:12px"></div>
+      <p class="tiny muted" id="s-serment-info" style="margin-top:10px"></p>
+    </div>
     </div>
 
     <div class="card">

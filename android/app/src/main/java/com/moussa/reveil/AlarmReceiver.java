@@ -24,6 +24,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         }
 
         Intent svc = new Intent(context, AlarmService.class);
+        svc.putExtra("sound", intent.getStringExtra("sound"));
         svc.putExtra("label", label);
         svc.putExtra("hour", hour);
         svc.putExtra("minute", minute);

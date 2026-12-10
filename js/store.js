@@ -88,15 +88,17 @@ export function newAlarm(overrides = {}) {
     difficulty: 2,                   // 1..5
     challengeCount: 3,               // 1..12
     voice: 'deep',                   // deep | normal | text
-    sound: 'soft',                   // soft | hard
+    sound: 'soft',                   // 9 sonneries : soft, bell, beeps, rise, gong, drum, hard, siren, tick
     categories: {
       math: true, quiz: true, memory: false, words: false, cats: false,
       sequence: false, anagram: false, reverse: false, spelling: false,
       translation: false, logic: false, stroop: false, order: false,
       count: false, clock: false, speak: false, shake: false, tasks: true,
-      parrot: true, dialog: true
+      parrot: true, dialog: true, serment: true
     },
     tasks: [],
+    serment: '',            // phrase propre à ce réveil (facultatif)
+    serments: {},           // une phrase par jour de la semaine { '0': '…', '1': '…' }
     snoozeMax: 2,
     snoozeMin: 1,
     vibrate: true,
@@ -128,6 +130,7 @@ export function defaults() {
       penalties: true,
       sass: true,
       zingLevel: 2,
+      serment: '',            // la phrase à prononcer pour couper l'alarme
       proof: true,
       parrot: true,
       perroquet: { amitie: 50, caresses: 0, graines: 0, taquineries: 0, mood: 'curieux', last: 0, said: '…' },

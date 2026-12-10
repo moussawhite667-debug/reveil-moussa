@@ -10,6 +10,7 @@ import * as Proof from './proof.js';
 import * as Brain from './brain.js';
 import * as Bird from './bird.js';
 import * as Dialog from './dialog.js';
+import * as Serment from './serment.js';
 
 const $ = s => document.querySelector(s);
 
@@ -464,6 +465,7 @@ function buildUI(ch) {
     case 'sequence': return uiSequence(ch);
     case 'clock': return uiClock(ch);
     case 'speak': return uiSpeak(ch);
+    case 'serment': return uiSerment(ch);
     case 'parrot': return uiParrot(ch);
     case 'dialog': return uiDialog(ch);
     case 'shake': return uiShake(ch);
@@ -947,6 +949,160 @@ function uiSpeak(ch) {
   } else {
     setTimeout(() => { try { d.start(); } catch (e) {} }, 600);
   }
+}
+
+/* ===========================================================
+   LE SERMENT — la phrase qu'on a écrite, à dire pour être libre
+   -----------------------------------------------------------
+   Les mots s'allument un par un. La barre avance. On ne peut pas
+   valider à la main : il faut que les mots soient dits — sauf au
+   clavier, qui est le plan B assumé (et plus lent).
+   =========================================================== */
+function uiSerment(ch) {
+  const phrase = ch.phrase || ch.answer || '';
+  const target = Serment.words(phrase).filter(w => !['le','la','les','un','une','des','de','du','et'].includes(w));
+  const rest = phrase.split(/\s+/);
+
+  // chaque mot devient un <b>, les petits mots restent en gris clair
+  const html = rest.map((w, i) => {
+    const clean = Serment.words(w)[0] || '';
+    const heavy = clean && target.includes(clean);
+    return '<b data-i="' + i + '"' + (heavy ? '' : ' class="soft"') + '>' + escapeHtml(w) + '</b>';
+  }).join(' ');
+
+  el.zone.innerHTML =
+    '<div class="serment" id="srm">' +
+      '<div class="lg">Ton serment</div>' +
+      '<div class="phrase" id="srm-phrase">' + html + '</div>' +
+      '<div class="serment-bar"><i id="srm-bar"></i></div>' +
+      '<div class="serment-count" id="srm-count">Dire la phrase pour couper l\'alarme</div>' +
+    '</div>' +
+    '<button class="talkbtn" id="srm-mic">🎙 JE LE DIS</button>' +
+    '<p class="small muted center" id="srm-heard" style="min-height:18px;margin:8px 0 0">Le micro se tend tout seul.</p>' +
+    '<button class="linkbtn" id="srm-kb">Je ne peux pas parler — écrire la phrase</button>';
+
+  const box = $('#srm'), phraseEl = $('#srm-phrase'), bar = $('#srm-bar'),
+    count = $('#srm-count'), heard = $('#srm-heard'), mic = $('#srm-mic');
+
+  let dead = false;
+  let rec = null;
+  let timer = null;
+  let best = { hits: [], ratio: 0, said: 0, need: 1, done: false };
+
+  const paint = pr => {
+    // les <b> sont construits sur les mots affichés ; `hits` porte sur les mots
+    // normalisés → on aligne les deux listes par position
+    const bs = phraseEl.querySelectorAll('b');
+    const shown = Array.prototype.map.call(bs, b => Serment.words(b.textContent)[0] || '');
+    const full = Serment.words(phrase);
+    bs.forEach((b, i) => {
+      let k = -1;
+      for (let j = 0; j < full.length; j++) {
+        if (full[j] === shown[i]) { k = j; break; }
+      }
+      b.classList.toggle('said', !!(pr && pr.hits && k >= 0 && pr.hits[k]));
+      b.classList.remove('here');
+    });
+    const pct = Math.min(100, Math.round((pr ? pr.ratio : 0) * 100));
+    if (bar) bar.style.width = pct + '%';
+    if (count) {
+      count.textContent = pr && pr.done
+        ? 'Serment tenu.'
+        : (pr ? pr.said + ' / ' + pr.need + ' mots essentiels' : 'Dire la phrase pour couper l\'alarme');
+    }
+  };
+  paint(null);
+
+  const win = () => {
+    if (dead) return;
+    dead = true;
+    if (timer) clearTimeout(timer);
+    try { if (rec) rec.abort(); } catch (e) {}
+    box.classList.add('done');
+    count.textContent = 'Serment tenu.';
+    bar.style.width = '100%';
+    try { Serment.rememberSerment(phrase); } catch (e) {}
+    Sound.ui.ok(); vibrate(40);
+    Voice.say('Bien. Tu as dit ta phrase. Je te libère.', { settings: Store.get().settings, duck: true });
+    setTimeout(() => { if (S && S.list[S.index] === ch) good(); }, 1200);
+  };
+
+  const judge = said => {
+    if (dead) return;
+    const pr = Serment.progress(phrase, said);
+    if (pr.ratio > (best.ratio || 0)) best = pr;
+    paint(pr);
+    if (said) heard.textContent = '« ' + said.slice(-70) + ' »';
+    if (pr.done) { win(); return; }
+    // il manque des mots : on relance l'écoute, on ne punit pas
+    const missing = Serment.words(phrase).filter((w, i) => !pr.hits[i] && !['le','la','les','un','une','des','de','du','et'].includes(w));
+    if (missing.length) {
+      heard.textContent = 'Il manque : « ' + missing.slice(0, 3).join(' ') + ' »';
+      let relance = false;
+      try { if (rec) { rec.start(); relance = true; } } catch (e) { relance = false; }
+      if (!relance) {
+        Voice.say('Il manque : ' + missing.slice(0, 3).join(', ') + '.', {
+          settings: Store.get().settings, duck: true
+        });
+      }
+    }
+  };
+
+  const startMic = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { heard.textContent = 'Micro indisponible ici : utilise le clavier en dessous.'; return; }
+    try { rec = new SR(); } catch (e) { return; }
+    rec.lang = 'fr-FR';
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.maxAlternatives = 3;
+    mic.classList.add('listening');
+    mic.textContent = "● J'ÉCOUTE…";
+    let last = '';
+    rec.onresult = e => {
+      let txt = '';
+      for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript + ' ';
+      last = txt.trim();
+      judge(last);
+    };
+    rec.onerror = () => { mic.classList.remove('listening'); mic.textContent = '🎙 JE LE DIS'; };
+    rec.onend = () => {
+      mic.classList.remove('listening');
+      mic.textContent = '🎙 JE LE DIS';
+      // si ce n'est pas fini, on relance : le serment ne s'arrête pas tout seul
+      if (!dead && timer !== null) { timer = setTimeout(() => { try { rec.start(); } catch (e) {} }, 500); }
+    };
+    try { rec.start(); timer = 0; } catch (e) { timer = null; }
+  };
+
+  mic.onclick = () => { if (!dead) startMic(); };
+  setTimeout(() => {
+    if (dead) return;
+    startMic();
+    Voice.say('Dis ta phrase. Toute ta phrase.', { settings: Store.get().settings, duck: true });
+  }, 500);
+
+  // plan B assumé : recopier la phrase, sans les petits mots — plus lent que parler
+  $('#srm-kb').onclick = () => {
+    if (dead) return;
+    const attendu = Serment.keyboardLine(phrase);
+    el.zone.innerHTML =
+      '<div class="serment"><div class="lg">Au clavier</div>' +
+      '<div class="phrase" style="color:#ffd166;font-size:20px">' + escapeHtml(attendu) + '</div></div>' +
+      '<input class="answer" id="srm-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Recopie la phrase">' +
+      '<button class="talkbtn" id="srm-ok" style="margin-top:10px">VALIDER</button>';
+    const input = $('#srm-input');
+    input.focus();
+    $('#srm-ok').onclick = () => {
+      const pr = Serment.progress(phrase, input.value);
+      if (pr.done) win();
+      else {
+        input.style.borderColor = 'var(--red)';
+        try { el.hint.textContent = 'Il manque des mots.'; } catch (e) {}
+        Sound.ui.bad();
+      }
+    };
+  };
 }
 
 /* ===========================================================
@@ -1525,8 +1681,67 @@ function askQuit() {
   el.zone.innerHTML =
     '<button class="btn danger" id="ring-abandon" style="margin-bottom:9px">Abandonner</button>' +
     '<button class="btn" id="ring-stay">Non, je continue</button>';
-  $('#ring-abandon').onclick = () => end(false);
+  $('#ring-abandon').onclick = () => {
+    // on abandonne, mais l'alarme ne s'arrête pas : elle revient dans 20 s.
+    end(false);
+    relancer(20);
+  };
   $('#ring-stay').onclick = () => showChallenge();
+}
+
+/* ===========================================================
+   LA RELANCE — fermer l'alarme ne sert à rien
+   -----------------------------------------------------------
+   Le modèle (Gallus) : « Close the app? It rings back every 20
+   seconds ». On ne peut pas empêcher un téléphone de fermer une
+   app, mais on peut refuser de considérer ça comme une victoire.
+   =========================================================== */
+let relanceTimer = null;
+
+export function relancer(seconds) {
+  const delai = Math.max(5, Math.round(seconds || 20));
+  try { if (relanceTimer) clearTimeout(relanceTimer); } catch (e) {}
+  enregistrerRelance(Date.now() + delai * 1000);
+  relanceTimer = setTimeout(() => {
+    relanceTimer = null;
+    const st = Store.get();
+    const a = (st.alarms.find(x => x.enabled) || st.alarms[0] || Store.newAlarm());
+    // on revient en force : mêmes défis, même niveau
+    start(a, () => { try { renderAllAfterRing(); } catch (e) {} });
+  }, delai * 1000);
+  return delai;
+}
+
+export function relanceDue() {
+  try { return JSON.parse(localStorage.getItem('reveil-moussa:relance') || 'null'); } catch (e) { return null; }
+}
+
+function enregistrerRelance(at) {
+  try { localStorage.setItem('reveil-moussa:relance', JSON.stringify({ at })); } catch (e) {}
+}
+
+function renderAllAfterRing() {
+  try { if (onFinished) onFinished(); } catch (e) {}
+}
+
+/** au démarrage de l'app : une relance était-elle prévue pendant qu'on était fermé ? */
+export function checkRelance() {
+  const r = relanceDue();
+  if (!r || !r.at) return false;
+  if (Date.now() < r.at - 500) {
+    // encore en avance : on la programme
+    const s = Math.max(3, Math.round((r.at - Date.now()) / 1000));
+    try { if (relanceTimer) clearTimeout(relanceTimer); } catch (e) {}
+    relanceTimer = setTimeout(() => { relanceTimer = null; checkRelance(); }, s * 1000);
+    return false;
+  }
+  enregistrerRelance(0);
+  const st = Store.get();
+  const a = (st.alarms.find(x => x.enabled) || st.alarms[0]);
+  if (!a || !S) {
+    try { start(a || Store.newAlarm()); } catch (e) {}
+  }
+  return true;
 }
 
 export function clearMotion() {
@@ -1540,7 +1755,7 @@ export function current() { return S; }
 export function stopIfOpen() { if (S) end(false); }
 
 document.addEventListener('visibilitychange', () => {
-  if (!S) return;
+  if (!S) { try { checkRelance(); } catch (e) {} return; }
   if (document.visibilityState === 'visible') {
     Sound.resume().then(() => {
       if (S && !Sound.isPlaying()) Sound.startAlarm(S.alarm.sound || 'soft', { volume: S.volume, gradual: false });
