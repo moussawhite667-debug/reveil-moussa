@@ -31,11 +31,11 @@ function key(text) {
 }
 
 /** joue les clips d'un tableau d'identifiants, l'un après l'autre */
-function playChain(ids, o = {}) {
+function playChain(ids, o = {}, onFail) {
   stopClip();
   const list = ids.filter(Boolean);
   if (!list.length) return false;
-  let i = 0;
+  let i = 0, played = 0;
   const next = () => {
     if (i >= list.length) { currentClip = null; o.onEnd && o.onEnd(); return; }
     const a = new Audio(CLIP_DIR + list[i++] + '.mp3');
@@ -43,11 +43,14 @@ function playChain(ids, o = {}) {
     a.volume = 1;
     currentClip = a;
     const fail = () => {
-      // un clip manquant ne doit jamais bloquer la sonnerie
+      // un clip manquant ne doit jamais bloquer la sonnerie :
+      // si rien n'a encore été joué, on repasse à la voix du téléphone
       currentClip = null;
+      if (played === 0 && onFail) { onFail(); return; }
       o.onEnd && o.onEnd();
     };
-    a.onended = next;
+    a.onended = () => { played++; next(); };
+    a.onplaying = () => { played++; };
     a.onerror = fail;
     const pr = a.play();
     if (pr && pr.catch) pr.catch(fail);
@@ -156,11 +159,17 @@ export function say(text, o = {}) {
     const id = clipIndex.phrases[key(text)];
     if (id) {
       if (o.duck !== false) Sound.duck(1400 + text.length * 45);
-      if (playChain([].concat(id), o)) return;
+      // si le fichier ne se charge pas, on ne reste pas muet
+      if (playChain([].concat(id), o, () => synthSay(text, o))) return;
     }
   }
 
   // 2) secours : la voix du téléphone
+  synthSay(text, o);
+}
+
+/** la voix du système, utilisée seulement en secours */
+function synthSay(text, o = {}) {
   if (!synth) { o.onEnd && setTimeout(o.onEnd, 900); return; }
 
   if (o.interrupt !== false) { try { synth.cancel(); } catch (e) {} }
@@ -193,7 +202,7 @@ export function stop() {
 /** joue un clip précis (numéro de question, chiffre, mot…) */
 export function sayClip(ids, o = {}) {
   if (!clipReady) return false;
-  return playChain([].concat(ids), o);
+  return playChain([].concat(ids), o, () => { if (o.fallback) synthSay(o.fallback, o); });
 }
 
 /** dit un mot isolé (chiffre, opérateur) s'il a un clip, sinon false */
@@ -228,7 +237,7 @@ export function sayWords(words, o = {}) {
     else if (!o.skipMissing) return false;
   }
   if (!ids.length) return false;
-  return playChain(ids, o);
+  return playChain(ids, o, () => { if (o.fallback) synthSay(o.fallback, o); });
 }
 
 /** adresse d'une question de calcul : clips n000 + chiffres */
@@ -236,7 +245,7 @@ export function sayAddress(addr, o = {}) {
   if (!clipIndex || !clipIndex.adresses) return false;
   const set = clipIndex.adresses[addr];
   if (!set) return false;
-  return playChain([].concat(set), o);
+  return playChain([].concat(set), o, () => { if (o.fallback) synthSay(o.fallback, o); });
 }
 
 export function indexOf() { return clipIndex; }
