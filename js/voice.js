@@ -204,15 +204,30 @@ export function sayWord(word, o = {}) {
   return playChain([id], o);
 }
 
-/** dit une suite de mots ; renvoie false dès qu'un mot manque */
+/**
+ * dit une suite de mots.
+ * o.skipMissing : ignore les mots sans clip (« Combien font », « plus »…)
+ * au lieu d'abandonner — l'arithmétique parle alors chiffre par chiffre.
+ * @returns {boolean} true si au moins un clip a été joué
+ */
 export function sayWords(words, o = {}) {
   if (!clipReady || !clipIndex.mots) return false;
   const ids = [];
+  const chiffres = clipIndex.chiffres || {};
   for (const w of words) {
-    const id = clipIndex.mots[key(w)];
-    if (!id) return false;
-    ids.push(id);
+    const raw = String(w);
+    // un nombre se dit chiffre par chiffre : 304 -> trois, zéro, quatre
+    if (/^\d+$/.test(raw)) {
+      const parts = raw.split('').map(c => chiffres[c]);
+      if (parts.every(Boolean)) { ids.push(...parts); continue; }
+      if (!o.skipMissing) return false;
+      continue;
+    }
+    const id = clipIndex.mots[key(raw)];
+    if (id) ids.push(id);
+    else if (!o.skipMissing) return false;
   }
+  if (!ids.length) return false;
   return playChain(ids, o);
 }
 

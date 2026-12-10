@@ -145,7 +145,7 @@ function speakQuestion(ch) {
   // calcul mental : on parle les nombres, la réponse ne doit pas être lisible
   if (ch.type === 'math' && ch.speak) {
     const words = ch.speak();
-    if (Voice.sayWords(words, { duck: true })) return;
+    if (Voice.sayWords(words, { duck: true, skipMissing: true })) return;
   }
 
   let line = ch.q;

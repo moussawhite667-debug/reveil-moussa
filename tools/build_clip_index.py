@@ -107,11 +107,17 @@ def main():
         if cid and cid in have:
             wordclips[key(word)] = cid
 
+    chiffres = {}
+    for d in digits:
+        if 'd' + d in have:
+            chiffres[d] = 'd' + d
+
     manifest = {
         'version': 1,
         'voice': 'Moussa (voix enregistrée)',
         'phrases': phrases,
         'mots': wordclips,
+        'chiffres': chiffres,
         'stats': {
             'clips_disponibles': len(have),
             'phrases_couvertes': len(phrases),
