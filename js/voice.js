@@ -84,6 +84,14 @@ const WARM_FR = ['thomas', 'gilles', 'paul', 'henri', 'albert'];
 
 export function supported() { return !!synth; }
 
+/** y a-t-il vraiment une voix pour parler ? (certains téléphones n'en ont aucune) */
+export function canSpeak() {
+  try {
+    if (!synth) return false;
+    return (synth.getVoices() || []).length > 0;
+  } catch (e) { return false; }
+}
+
 export function loadVoices() {
   if (!synth) return Promise.resolve([]);
   return new Promise(resolve => {
@@ -199,6 +207,17 @@ export function stop() {
   try { synth.cancel(); } catch (e) {}
 }
 
+/** joue une locution enregistrée (« Combien font », « plus »…) si elle existe */
+export function sayPart(text, o = {}) {
+  if (!clipReady) return false;
+  const k = key(text);
+  const id = (clipIndex.locutions && clipIndex.locutions[k]) ||
+             (clipIndex.mots && clipIndex.mots[k]) ||
+             (clipIndex.phrases && clipIndex.phrases[k]);
+  if (!id) return false;
+  return playChain([id], o);
+}
+
 /** joue un clip précis (numéro de question, chiffre, mot…) */
 export function sayClip(ids, o = {}) {
   if (!clipReady) return false;
@@ -238,6 +257,45 @@ export function sayWords(words, o = {}) {
   }
   if (!ids.length) return false;
   return playChain(ids, o, () => { if (o.fallback) synthSay(o.fallback, o); });
+}
+
+/**
+ * Dit des nombres avec les clips, et prononce TOUT le reste avec la voix du
+ * téléphone. Combiné : `sayDigits(['Combien font 12 plus 6 ?'], o)` — les
+ * nombres sont dits par la voix enregistrée, les mots par la synthèse.
+ * Un nombre qui n'est pas dans les clips est dit par la synthèse.
+ * @returns {boolean} true si quelque chose a été joué
+ */
+export function sayDigits(text, o = {}) {
+  const parts = String(text).match(/\d+|[^\d]+/g) || [];
+  const seq = [];
+  const chiffres = (clipIndex && clipIndex.chiffres) || {};
+  for (const raw of parts) {
+    if (/^\d+$/.test(raw)) {
+      const clips = raw.split('').map(c => chiffres[c]);
+      if (clips.every(Boolean)) { seq.push({ clips }); continue; }
+      seq.push({ words: raw });
+    } else {
+      const t = raw.trim();
+      if (t) seq.push({ words: t });
+    }
+  }
+  if (!seq.length) return false;
+
+  let i = 0;
+  const next = () => {
+    if (i >= seq.length) { if (o.onend) o.onend(); return; }
+    const item = seq[i++];
+    if (item.clips) {
+      // onEnd (et non onend) : c'est la casse de playChain et de say()
+      playChain(item.clips, Object.assign({}, o, { onEnd: next }), next);
+    } else {
+      // relais : la synthèse prononce le fragment, puis on reprend les clips
+      synthSay(item.words, Object.assign({}, o, { onEnd: next }));
+    }
+  };
+  next();
+  return true;
 }
 
 /** adresse d'une question de calcul : clips n000 + chiffres */

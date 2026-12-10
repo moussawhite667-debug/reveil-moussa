@@ -46,6 +46,7 @@ export const CATEGORIES = {
   count:     { label: 'Compter',              icon: '🔍', hint: 'Compter des lettres, des mots' },
   clock:     { label: 'Lire l\'heure',        icon: '🕐', hint: 'Remettre les aiguilles à l\'heure' },
   speak:     { label: 'Parler à voix haute',  icon: '🎙', hint: 'Le réveil t\'écoute (micro)' },
+  parrot:    { label: 'Le perroquet',         icon: '🦜', hint: 'Répéter pendant qu\'il crie par-dessus' },
   shake:     { label: 'Secouer le téléphone', icon: '📳', hint: 'Sortir du lit, littéralement' },
   tasks:     { label: 'Tâches du matin',      icon: '✅', hint: 'Cocher ce qui est vraiment fait' }
 };
@@ -216,10 +217,15 @@ export function mathChallenge(diff = 2) {
   return {
     type: 'math', category: 'math',
     q: q || `Combien font ${a} ${op} ${b} ?`,
+    // À l'écran : des points d'interrogation, pas des puces (qui donnaient
+    // « Combien font •• + ••• ? » et pas même le bon nombre de chiffres).
+    // ET la phrase complète est toujours prononcée : c'est une alarme, on ne
+    // la lit pas, on l'écoute.
     maskedQ: op === '%'
-      ? `Combien font ${b} % de ${'•'.repeat(String(a).length)} ?`
-      : `Combien font ${'•'.repeat(String(a).length)} ${op} ${'•'.repeat(String(b).length)} ?`,
+      ? `Combien font ${b} % de ? ? ? ?`
+      : `Combien font ? ? ${op} ? ? ?`,
     speak,
+    parts: op === '%' ? [b, a] : [a, b],       // pour les bips, si pas de voix
     answer: String(res)
   };
 }
@@ -383,9 +389,11 @@ export function clockChallenge(diff = 2) {
   const d = Math.max(1, Math.min(5, diff));
   const steps = d >= 4 ? [1, 2, 3, 4, 6, 7, 8, 9, 11, 12] : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
   const h = 5 + rnd(5), m = pick(steps);
+  // on LIT l'heure sur le cadran (dessiné, sans chiffres) et on la dit.
+  // Avant, la question donnait l'heure : le défi n'avait aucun intérêt.
   return {
     type: 'clock', category: 'clock',
-    q: 'Remets les aiguilles sur ' + String(h).padStart(2, '0') + ' h ' + String(m).padStart(2, '0'),
+    q: 'Quelle heure est-il sur le cadran ?',
     answer: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
     h, m, steps
   };
@@ -464,6 +472,14 @@ export function build(alarm, state) {
 
   if (!pool.length) pool.push(mathChallenge(diff));
 
+  // Le perroquet fait partie de l'alarme par défaut : le cerveau l'invite
+  // quand la catégorie vocale est active et qu'il est autorisé. C'est le
+  // défi qui réveille le mieux (il faut parler), il ne doit pas dépendre
+  // d'une case cochée par hasard.
+  if (cats.parrot !== false && (state.settings ? state.settings.parrot !== false : true)) {
+    if (!pool.some(c => c.type === 'parrot')) add(() => _parrotChallenge(diff, state), 2);
+  }
+
   // pas de doublons
   const seen = new Set();
   const unique = [];
@@ -475,6 +491,19 @@ export function build(alarm, state) {
   });
 
   let list = unique.slice(0, want);
+
+  // Le perroquet mérite sa place : s'il est autorisé, il passe toujours dans
+  // les deux premiers défis. C'est lui qui fait lever : sans lui, il
+  // n'apparaissait qu'une fois sur six tirages.
+  const parrotOn = (alarm.categories ? alarm.categories.parrot !== false : true) &&
+    (state.settings ? state.settings.parrot !== false : true);
+  if (parrotOn && !list.some(c => c.type === 'parrot')) {
+    const pc = unique.find(c => c.type === 'parrot') || _parrotChallenge(diff, state);
+    if (pc) {
+      if (list.length >= 2) list[1] = pc;
+      else list.push(pc);
+    }
+  }
 
   // on évite de commencer par une tâche : on veut une question qui réveille
   if (list.length > 1 && list[0].type === 'task') {
@@ -516,4 +545,85 @@ export function penaltyChallenge(alarm, state, exclude) {
 /** le total de défis peut changer : utilisé pour le compteur de série */
 export function difficultyName(d) {
   return (DIFFICULTIES[d] && DIFFICULTIES[d].name) || 'Normal';
+}
+
+
+/* ==================================================================
+   LA RÉPONSE À LA VOIX
+   ------------------------------------------------------------------
+   On ne tape pas sa réponse à 6 h du matin : on la dit. Ce module
+   transforme ce qui a été entendu en réponse comparable, puis vérifie.
+   Les nombres sont convertis en chiffres (« douze » → 12) pour que le
+   calcul mental marche à la voix comme au clavier.
+   ================================================================== */
+const NUM_WORDS = {
+  zero: 0, 'zéro': 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5,
+  six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13,
+  quatorze: 14, quinze: 15, seize: 16, vingt: 20, trente: 30, quarante: 40,
+  cinquante: 50, soixante: 60, 'soixante-dix': 70, quatrevingt: 80,
+  'quatre-vingt': 80, 'quatre-vingts': 80, 'quatre-vingt-dix': 90, cent: 100,
+  cents: 100, mille: 1000
+};
+
+/** « douze », « quatre-vingt-dix », « vingt et un » → 12, 90, 21 */
+export function wordsToNumber(raw) {
+  const t = String(raw).toLowerCase()
+    .replace(/[^a-zàâäéèêëîïôöùûüç\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!t) return null;
+  const parts = t.split(' ').filter(w => w !== 'et' && w !== 'et' && w);
+  let total = 0, current = 0;
+  for (const part of parts) {
+    const clean = part.replace(/^-+|-+$/g, '');
+    if (NUM_WORDS[clean] != null) {
+      const v = NUM_WORDS[clean];
+      if (v === 100) current = (current || 1) * 100;
+      else if (v === 1000) { total += (current || 1) * 1000; current = 0; }
+      else current += v;
+      continue;
+    }
+    // « vingt-deux », « quatre-vingt-dix »
+    const bits = clean.split('-').filter(Boolean);
+    if (bits.length > 1 && bits.every(b => NUM_WORDS[b] != null)) {
+      let sub = 0;
+      bits.forEach(b => {
+        const v = NUM_WORDS[b];
+        if (v === 100) sub = (sub || 1) * 100;
+        else if (v === 1000) { total += (sub || 1) * 1000; sub = 0; }
+        else sub += v;
+      });
+      current += sub;
+      continue;
+    }
+    return null;      // un mot inconnu : ce n'est pas un nombre
+  }
+  return total + current;
+}
+
+/** comparaison souple : casse, accents, articles, fautes de reconnaissance */
+export function looseEqual(cible, dit) {
+  const n = v => normalize(v).replace(/^(le |la |les |l |un |une |des |du |the |to )/, '');
+  const a = n(cible), b = n(dit);
+  if (!b) return false;
+  if (a === b) return true;
+  if (a.replace(/[\s'-]/g, '') === b.replace(/[\s'-]/g, '')) return true;
+  // « Paris » vs « paris. » ou « parie » : tolérance de 1 caractère sur les mots longs
+  if (a.length > 4 && b.length > 4) {
+    const d = Math.abs(a.length - b.length);
+    if (d <= 1 && (a.includes(b) || b.includes(a))) return true;
+  }
+  return false;
+}
+
+/**
+ * Étiquette de réponse : ce qu'on écrit sous la question pour dire qu'on
+ * attend une réponse parlée (et non tapée).
+ */
+export function voiceHint(ch) {
+  if (!ch) return '';
+  if (ch.type === 'math') return 'Réponds à voix haute, ou tape le nombre.';
+  if (ch.category === 'translation') return 'Dis la traduction à voix haute.';
+  if (ch.category === 'count' || ch.category === 'logic') return 'Dis le nombre à voix haute.';
+  return 'Réponds à voix haute.';
 }

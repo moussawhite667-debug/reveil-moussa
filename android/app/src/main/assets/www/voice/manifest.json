@@ -1,5 +1,12 @@
 {
  "version": 1,
+ "locutions": {
+  "combien font": "v00",
+  "reponds a voix haute": "v06",
+  "repete apres moi": "v07",
+  "quelle heure est il sur le cadran": "v08",
+  "dis le a voix haute malgre lui": "v09"
+ },
  "voice": "Moussa (voix enregistrée)",
  "phrases": {
   "moussa c est moi tu ne vas pas rester dans ce lit une minute de plus": "n000",
@@ -31,7 +38,16 @@
   "me laver le visage a l eau froide": "t06",
   "faire mon lit": "t07",
   "mettre mes chaussures": "t08",
-  "ouvrir la fenetre et respirer 3 fois": "t09"
+  "ouvrir la fenetre et respirer 3 fois": "t09",
+  "plus": "op-plus",
+  "moins": "op-moins",
+  "fois": "op-fois",
+  "divise par": "op-divise",
+  "pour cent": "op-pourcent",
+  "reponds a voix haute": "v06",
+  "repete apres moi": "v07",
+  "quelle heure est il sur le cadran": "v08",
+  "dis le a voix haute malgre lui": "v09"
  },
  "mots": {
   "zero": "d0",
@@ -43,7 +59,12 @@
   "six": "d6",
   "sept": "d7",
   "huit": "d8",
-  "neuf": "d9"
+  "neuf": "d9",
+  "plus": "op-plus",
+  "moins": "op-moins",
+  "fois": "op-fois",
+  "divise par": "op-divise",
+  "pour cent": "op-pourcent"
  },
  "chiffres": {
   "0": "d0",
@@ -58,8 +79,8 @@
   "9": "d9"
  },
  "stats": {
-  "clips_disponibles": 40,
-  "phrases_couvertes": 30,
+  "clips_disponibles": 50,
+  "phrases_couvertes": 39,
   "phrases_totales": 156
  }
 }

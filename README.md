@@ -39,12 +39,15 @@ phrase du défi s'affiche en gros titre au-dessus de lui — plus de bulle de
 question, plus d'horloge : l'écran entier est le défi. On répète avec un seul
 gros bouton « RÉPÈTE ».
 
+**On répond à la voix, partout.** Calcul, culture générale, heure, code, mots,
+traduction, séquences : tous les défis à réponse libre ouvrent le micro tout
+seuls. Le clavier reste en secours (« Valider au clavier »), jamais imposé.
+
 **Il répond.** Pendant son défi, le perroquet occupe la
 place de l'horloge et la moitié de l'écran, sur son perchoir. On peut:
 
-- **le caresser** — il se calme deux secondes et demie, le temps de placer la phrase ;
-- **le nourrir** — quatre secondes de répit, mais il reprend ses cris plus vite ;
-- **l'asticoter** — il crie deux fois plus vite et il se venge.
+Il n'y a plus de boutons autour de lui : on répète, ou il se moque. Taper sur
+l'oiseau le calme deux secondes et demie — le temps de placer la phrase.
 
 Il a une humeur (endormi, curieux, excité, jaloux, fâché, vaniteux, blasé) qui
 monte et descend avec ce qu'on lui fait : elle change son visage, ses cris et

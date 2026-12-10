@@ -176,12 +176,32 @@ function speakQuestion(ch) {
   const st = Store.get();
   if (S.alarm.voice === 'text') return;
 
-  // calcul mental : on parle les nombres, la réponse ne doit pas être lisible
-  if (ch.type === 'math' && ch.speak) {
-    const words = ch.speak();
-    if (Voice.sayWords(words, { duck: true, skipMissing: true, fallback: ch.q })) return;
+  // calcul mental : les nombres sont dits par la voix enregistrée (chiffre par
+  // chiffre), le reste par la synthèse — mais la phrase est prononcée en entier
+  if (ch.type === 'math') {
+    // Pas de voix du tout sur ce téléphone : on n'affiche pas « ? ? + ? ? ? »
+    // dans le vide. On montre le calcul. Un réveil muet et illisible, c'est
+    // juste une sonnerie qu'on coupe.
+    if (!Voice.canSpeak() && !Voice.clipCount()) {
+      try {
+        el.q.textContent = ch.q;
+        el.hint.textContent = 'Pas de voix sur ce téléphone : le calcul est affiché.';
+      } catch (e) {}
+      return;
+    }
+    if (speakMathWithClips(ch, st)) return;
+    if (Voice.sayDigits([ch.q], { voice: S.alarm.voice, settings: st.settings, duck: true, fallback: ch.q })) return;
+    if (ch.speak && Voice.sayWords(ch.speak(), { duck: true, skipMissing: true, fallback: ch.q })) return;
+    // ni clips ni synthèse : on annonce les nombres en bips, chiffre par chiffre
+    if (ch.parts) {
+      let at = 300;
+      ch.parts.forEach(p => { at += beepNumber(p, at) + 200; });
+      try { el.hint.textContent = 'Écoute les bips : chaque chiffre est un groupe de bips.'; } catch (e) {}
+    }
   }
 
+  // Toujours la phrase complète à la voix : l'écran peut masquer les nombres
+  // (maskedQ), la bouche ne masque rien. Une alarme s'écoute.
   let line = ch.q;
   if (ch.type === 'parrot') {
     // il coupe la parole : c'est son rôle
@@ -193,6 +213,65 @@ function speakQuestion(ch) {
   if (ch.type === 'stroop') line = 'Attention. Dis-moi la couleur de l\'encre, pas le mot.';
   if (ch.type === 'words') line = ch.q;
   Voice.say(line, { voice: S.alarm.voice, settings: st.settings });
+}
+
+/**
+ * Énonce un calcul avec les clips enregistrés : « Combien font » + chiffres
+ * + opérateur + chiffres. Chaque pièce est dite par la vraie voix de Moussa ;
+ * si une pièce manque, on repasse à la synthèse pour cette pièce-là.
+ */
+function speakMathWithClips(ch, st) {
+  if (!ch.parts) return false;
+  const op = String(ch.q).match(/[+\u2212\u00d7\u00f7%]/);
+  if (!op) return false;
+  const opText = { '+': 'plus', '\u2212': 'moins', '\u00d7': 'fois', '\u00f7': 'divisé par', '%': 'pour cent de' }[op[0]];
+  const pieces = [{ text: 'Combien font' }];
+  const [a, b] = ch.parts;
+  if (op[0] === '%') {
+    pieces.push({ num: b }, { text: 'pour cent de' }, { num: a });
+  } else {
+    pieces.push({ num: a }, { text: opText }, { num: b });
+  }
+  const settings = Object.assign({}, st.settings);
+  let i = 0;
+  let played = false;
+  const next = () => {
+    if (i >= pieces.length || !S) return;
+    const p = pieces[i++];
+    if (p.text) {
+      if (Voice.sayPart(p.text, { voice: S.alarm.voice, settings, duck: false, onEnd: next })) { played = true; return; }
+      Voice.say(p.text, { voice: S.alarm.voice, settings, onEnd: next });
+      played = true;
+      return;
+    }
+    // un nombre : chiffre par chiffre avec les clips, sinon la synthèse
+    const ids = String(p.num).split('').map(c => (Voice.indexOf().chiffres || {})[c]);
+    if (ids.every(Boolean)) {
+      let k = 0;
+      const step = () => {
+        if (k >= ids.length) { next(); return; }
+        playDigit(ids[k++], step);
+      };
+      step();
+      played = true;
+      return;
+    }
+    Voice.say(String(p.num), { voice: S.alarm.voice, settings, onEnd: next });
+    played = true;
+  };
+  next();
+  return played;
+}
+
+/* joue un clip de chiffre puis rappelle */
+function playDigit(id, done) {
+  try {
+    const a = new Audio('voice/clips/' + id + '.mp3');
+    a.onended = done;
+    a.onerror = done;
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(done);
+  } catch (e) { done(); }
 }
 
 /* ---------- chronomètre ---------- */
@@ -357,23 +436,152 @@ function buildUI(ch) {
   }
 }
 
+/* ---------- annonce de l'énoncé d'un calcul quand la voix n'est pas
+   disponible (téléphone sans moteur vocal) : on le donne en morse court,
+   chiffre par chiffre. Mieux vaut un indice sonore qu'un « ? ? + ? ? ? »
+   muet. ---------- */
+function beepNumber(n, offsetMs) {
+  // un bip bref par chiffre, plus aigu pour les grands chiffres : on peut
+  // compter les bips même sans moteur vocal
+  const digits = String(n);
+  const ctx = Sound.context();
+  digits.split('').forEach((c, i) => {
+    const d = +c;
+    for (let k = 0; k <= d; k++) {
+      setTimeout(() => {
+        if (!S) return;
+        Sound.beep(560 + d * 45, 0.055, 'square', 0.2);
+      }, offsetMs + i * 420 + k * 105);
+    }
+  });
+  void ctx;
+  return digits.length * 420 + 700;
+}
+
+/* ---------- la dictée vocale, réutilisable ----------
+   Une seule mécanique pour tous les défis à réponse libre : on appuie sur
+   le micro, on parle, la réponse est remplie (et validée si elle tombe
+   juste). Si l'appareil n'a pas de reconnaissance vocale, le micro
+   disparaît et il reste le clavier — jamais de blocage.
+   ------------------------------------------------------------------ */
+function dictate(opts) {
+  const o = opts || {};
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = o.btn;
+  if (!SR) { if (btn) btn.style.display = 'none'; return null; }
+  let rec = null, listening = false;
+
+  const stop = () => {
+    listening = false;
+    if (btn) { btn.classList.remove('listening'); btn.textContent = o.label || '🎙 RÉPONDS'; }
+  };
+
+  const start = () => {
+    if (listening) { try { rec.abort(); } catch (e) {} return; }
+    try { rec = new SR(); } catch (e) { if (o.onFail) o.onFail('Micro indisponible.'); return; }
+    rec.lang = 'fr-FR';
+    rec.interimResults = false;
+    rec.maxAlternatives = 4;
+    listening = true;
+    if (btn) { btn.classList.add('listening'); btn.textContent = '● J\'ÉCOUTE…'; }
+    try { Sound.duck(6000); } catch (e) {}
+
+    let done = false;
+    const guard = setTimeout(() => {
+      if (done) return; done = true; stop();
+      if (o.onFail) o.onFail('Je n\'ai rien entendu.');
+    }, o.timeout || 7000);
+
+    rec.onresult = e => {
+      done = true; clearTimeout(guard); stop();
+      const alts = [...e.results[0]].map(x => x.transcript);
+      if (o.onResult) o.onResult(alts);
+    };
+    rec.onerror = () => {
+      done = true; clearTimeout(guard); stop();
+      if (o.onFail) o.onFail('Micro refusé : tape la réponse.');
+    };
+    try { rec.start(); } catch (e) { stop(); if (o.onFail) o.onFail('Micro indisponible : tape la réponse.'); }
+  };
+
+  if (btn) btn.onclick = start;
+  return { start, stop, available: true };
+}
+
+/** le meilleur candidat parmi les transcriptions, selon une fonction de score */
+function bestOf(alts, scoreFn) {
+  return alts
+    .map(a => ({ a, s: scoreFn(a) }))
+    .sort((x, y) => y.s - x.s)[0].a;
+}
+
 function uiText(ch) {
   const big = ch.category === 'spelling' ? ch.big : null;
+  const numeric = ch.type === 'math' || ch.category === 'count' || ch.category === 'logic';
   el.zone.innerHTML =
     (big ? '<p class="small muted center" style="margin-bottom:10px">' + escapeHtml(big) + '</p>' : '') +
     '<input class="answer" id="ring-answer" ' +
-    (ch.type === 'math' ? 'inputmode="decimal"' : 'inputmode="text"') +
+    (numeric ? 'inputmode="decimal"' : 'inputmode="text"') +
     ' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ' +
-    'placeholder="' + (ch.type === 'math' ? 'Ta réponse' : 'Écris ta réponse') + '">' +
-    '<button class="btn primary" id="ring-ok" style="margin-top:10px">Valider</button>';
+    'placeholder="' + (numeric ? 'Ta réponse' : 'Écris ta réponse') + '">' +
+    '<button class="talkbtn" id="ring-mic">🎙 RÉPONDS À VOIX HAUTE</button>' +
+    '<button class="linkbtn" id="ring-ok">Valider au clavier</button>';
   const inp = $('#ring-answer');
-  setTimeout(() => { try { inp.focus(); } catch (e) {} }, 240);
+  const mic = $('#ring-mic');
+  const ok = $('#ring-ok');
+
   const check = () => {
     if (!inp.value.trim()) return;
     if (verify(ch, inp.value)) good(); else bad(null);
   };
-  $('#ring-ok').onclick = check;
+
+  // --- reconnaissance vocale ---
+  const listen = dictate({
+    btn: mic,
+    label: '🎙 RÉPONDS À VOIX HAUTE',
+    onResult: alts => {
+      const said = bestOf(alts, a => verify(ch, a) ? 1 : scoreAnswer(ch, a));
+      inp.value = said;
+      if (verify(ch, said)) { Sound.ui.ok(); setTimeout(good, 220); }
+      else { bad('J\'ai entendu « ' + said + ' ».'); }
+    },
+    onFail: why => { try { el.hint.textContent = why; } catch (e) {} }
+  });
+  if (!listen) mic.style.display = 'none';
+  else setTimeout(() => { try { listen.start(); } catch (e) {} }, 700);   // il écoute déjà
+
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
+  ok.onclick = check;
+}
+
+/**
+ * Score d'une réponse parlée : on accepte les nombres dits en mots, et la
+ * tolérance sur les fautes de la reconnaissance vocale.
+ */
+function scoreAnswer(ch, said) {
+  const raw = String(said || '').trim();
+  if (!raw) return 0;
+  const num = Ch.wordsToNumber(raw);
+  const target = parseFloat(String(ch.answer).replace(',', '.'));
+  if (num != null && !isNaN(target) && num === target) return 1;
+  const n = Ch.normalize(raw).replace(/[^\wàâäéèêëîïôöùûüç\s'-]/g, '').trim();
+  if (!n) return 0;
+  const answers = Array.isArray(ch.answer) ? ch.answer : [ch.answer];
+  let best = 0;
+  answers.forEach(a => {
+    const t = Ch.normalize(String(a));
+    if (!t) return;
+    if (Ch.looseEqual(t, n)) best = Math.max(best, 1);
+    else if (n.includes(t) || t.includes(n)) best = Math.max(best, 0.8);
+    else {
+      // proportion de lettres communes avec les mots de la réponse
+      const tw = t.split(' ').filter(Boolean);
+      const nw = n.split(' ').filter(Boolean);
+      const hits = tw.filter(w => nw.some(x => x === w || x.includes(w) || w.includes(x))).length;
+      best = Math.max(best, tw.length ? hits / tw.length : 0);
+    }
+  });
+  return best;
 }
 
 function verify(ch, raw) {
@@ -406,6 +614,26 @@ function uiChoice(ch) {
     };
     el.zone.appendChild(b);
   });
+
+  // on peut aussi RÉPONDRE À LA VOIX : une des options est reconnue
+  const mic = document.createElement('button');
+  mic.className = 'linkbtn';
+  mic.id = 'ring-mic';
+  mic.textContent = '🎙 Répondre à voix haute';
+  el.zone.appendChild(mic);
+  const d = dictate({
+    btn: mic,
+    label: '🎙 Répondre à voix haute',
+    onResult: alts => {
+      const best = bestOf(alts, a => Math.max(...ch.options.map(o => scoreAnswer({ answer: o }, a))));
+      const hit = ch.options.find(o => scoreAnswer({ answer: o }, best) >= 0.75);
+      if (hit && Ch.normalize(hit) === Ch.normalize(ch.answer)) good();
+      else if (hit) bad('J\'ai entendu « ' + best + ' ».');
+      else bad('J\'ai entendu « ' + best + ' ».');
+    },
+    onFail: why => { try { el.hint.textContent = why; } catch (e) {} }
+  });
+  if (!d) mic.style.display = 'none';
 }
 
 function uiMemoryCode(ch) {
@@ -427,6 +655,23 @@ function uiMemoryCode(ch) {
     else bad('Ce n\'était pas ça.');
   };
   ok.onclick = check;
+  // on peut aussi le dire : les chiffres sont reconnus à la voix
+  const mic = document.createElement('button');
+  mic.className = 'linkbtn';
+  mic.textContent = '🎙 Le dire à voix haute';
+  el.zone.appendChild(mic);
+  const dd = dictate({
+    btn: mic, label: '🎙 Le dire à voix haute',
+    onResult: alts => {
+      const digits = alts.map(a => String(a).replace(/\D/g, ''));
+      const words = alts.map(a => Ch.normalize(a).split(' ').map(w => {
+        const n = Ch.wordsToNumber(w); return n == null ? '' : String(n);
+      }).join(''));
+      const best = digits.concat(words).sort((x, y) => y.length - x.length)[0] || '';
+      if (best === ch.answer) good(); else bad('J\'ai entendu « ' + best + ' ».');
+    }
+  });
+  if (!dd) mic.style.display = 'none';
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
 }
 
@@ -446,13 +691,27 @@ function uiWords(ch) {
     inp.readOnly = false; inp.style.opacity = '1'; ok.disabled = false;
     try { inp.focus(); } catch (e) {}
   }, ch.showMs || 2200);
-  const check = () => {
-    const got = Ch.normalize(inp.value).split(' ').filter(Boolean);
+  const checkWords = raw => {
+    const got = Ch.normalize(raw).split(' ').filter(Boolean);
     const want = ch.answer.map(w => Ch.normalize(w));
-    const okAll = want.every(w => got.includes(w)) && got.length >= want.length;
-    if (okAll) good(); else bad('Il manque des mots.');
+    return want.every(w => got.some(g => g === w || g.includes(w) || w.includes(g)));
+  };
+  const check = () => {
+    if (checkWords(inp.value)) good(); else bad('Il manque des mots.');
   };
   ok.onclick = check;
+  const mic = document.createElement('button');
+  mic.className = 'linkbtn';
+  mic.textContent = '🎙 Les redire à voix haute';
+  el.zone.appendChild(mic);
+  const dw = dictate({
+    btn: mic, label: '🎙 Les redire à voix haute',
+    onResult: alts => {
+      const best = alts.find(a => checkWords(a)) || alts[0] || '';
+      if (checkWords(best)) good(); else bad('J\'ai entendu « ' + best + ' ».');
+    }
+  });
+  if (!dw) mic.style.display = 'none';
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
 }
 
@@ -484,191 +743,206 @@ function uiCats(ch) {
 
 function uiSequence(ch) {
   const seq = ch.answer;
-  const speed = ch.speed || 460;
   el.zone.innerHTML =
-    '<p class="small muted center" style="margin-bottom:8px">Observe…</p>' +
-    '<div class="dots" id="ring-dots">' + [1, 2, 3, 4].map(() => '<b></b>').join('') + '</div>' +
-    '<div class="memgrid" id="ring-seq" style="margin-top:14px">' +
-    [1, 2, 3, 4].map(n => '<button data-n="' + n + '">' + n + '</button>').join('') + '</div>';
-  const dots = [...el.zone.querySelectorAll('#ring-dots b')];
-  const btns = [...el.zone.querySelectorAll('#ring-seq button')];
-  btns.forEach(b => b.style.opacity = '.45');
+    '<div class="stage"><div class="big mono" id="ring-seq" style="font-size:44px;letter-spacing:.12em">—</div>' +
+    '<p class="small muted" style="margin:0">Dis les chiffres dans le même ordre.</p>' +
+    '<button class="talkbtn" id="ring-mic">🎙 JE LE DIS</button>' +
+    '<button class="linkbtn" id="ring-key">Je préfère taper</button></div>';
+  const out = $('#ring-seq');
+  let i = 0, shown = false;
 
-  function demo() {
-    dots.forEach(d => d.classList.remove('on'));
-    seq.forEach((n, k) => {
-      setTimeout(() => {
-        if (!S) return;
-        const d = dots[n - 1];
-        d.classList.add('on');
-        Sound.beep(420 + n * 130, 0.13, 'sine', 0.35);
-        setTimeout(() => d.classList.remove('on'), speed * 0.66);
-      }, 340 + k * speed);
+  const draw = () => { out.textContent = seq.map((d, k) => k < i ? d : '·').join(' '); };
+  draw();
+  const tick = setInterval(() => {
+    if (!S) { clearInterval(tick); return; }
+    draw();
+    if (i < seq.length) Sound.ui.step();
+    i++;
+    if (i > seq.length) {
+      clearInterval(tick);
+      shown = true;
+      out.textContent = '? ? ?';
+      startListen();
+    }
+  }, ch.speed || 380);
+
+  const check = saidList => {
+    const got = String(saidList).replace(/[^0-9]/g, '').split('');
+    return got.length >= seq.length && seq.every((d, k) => got[k] === String(d));
+  };
+
+  const startListen = () => {
+    const mic = $('#ring-mic');
+    if (!mic) return;
+    const d = dictate({
+      btn: mic,
+      label: '🎙 JE LE DIS',
+      onResult: alts => {
+        // la reconnaissance vocale écrit les chiffres ou les mots : on récupère
+        const asDigits = alts.map(a => String(a).replace(/\D/g, ''));
+        const asWords = alts.map(a => Ch.normalize(a).split(' ')
+          .map(w => { const n = Ch.wordsToNumber(w); return n == null ? '' : String(n); }).join(''));
+        const best = asDigits.concat(asWords).sort((x, y) => y.length - x.length)[0] || '';
+        if (check(best)) good(); else bad('J\'ai entendu « ' + best + ' ».' );
+      },
+      onFail: why => { try { el.hint.textContent = why; } catch (e) {} }
     });
-    setTimeout(() => { if (S) btns.forEach(b => b.style.opacity = '1'); }, 340 + seq.length * speed);
-  }
-  let idx = 0;
-  setTimeout(demo, 260);
+    if (!d) { mic.style.display = 'none'; $('#ring-key').style.display = 'block'; return; }
+    $('#ring-key').style.display = 'none';
+    setTimeout(() => { try { d.start(); } catch (e) {} }, 400);
+  };
 
-  btns.forEach(b => {
-    b.onclick = () => {
-      const n = +b.dataset.n;
-      if (n === seq[idx]) {
-        b.classList.add('hit'); Sound.beep(520 + n * 140, 0.1, 'sine', 0.3);
-        setTimeout(() => b.classList.remove('hit'), 190);
-        idx++;
-        if (idx >= seq.length) setTimeout(good, 180);
-      } else {
-        b.classList.add('miss');
-        setTimeout(() => b.classList.remove('miss'), 250);
-        bad('Séquence ratée.');
-        idx = 0;
-        setTimeout(() => { if (S) demo(); }, 900);
-      }
+  $('#ring-key').onclick = () => {
+    clearInterval(tick);
+    el.zone.innerHTML = '<input class="answer" id="ring-answer" inputmode="numeric" placeholder="Les chiffres, collés">' +
+      '<button class="btn primary" id="ring-ok" style="margin-top:10px">Valider</button>';
+    const inp = $('#ring-answer');
+    const go = () => {
+      const got = inp.value.replace(/\D/g, '');
+      if (got === seq.join('')) good(); else bad(null);
     };
-  });
+    $('#ring-ok').onclick = go;
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    try { inp.focus(); } catch (e) {}
+  };
+  void shown;
 }
 
-function uiOrder(ch) {
-  const chosen = [];
-  el.zone.innerHTML = '<p class="small muted center" style="margin-bottom:10px">Du plus petit au plus grand.</p>' +
-    '<div class="dialgrid" id="ring-order">' +
-    ch.numbers.map(n => '<button data-n="' + n + '">' + n + '</button>').join('') + '</div>' +
-    '<p class="center small muted" id="ring-order-state" style="margin-top:10px">—</p>';
-  const state = $('#ring-order-state');
-  el.zone.querySelectorAll('#ring-order button').forEach(b => {
-    b.onclick = () => {
-      if (b.disabled) return;
-      b.disabled = true;
-      b.style.opacity = '.35';
-      chosen.push(+b.dataset.n);
-      state.textContent = chosen.join(' · ');
-      Sound.ui.tap();
-      if (chosen.length === ch.answer.length) {
-        const ok = chosen.every((v, i) => v === ch.answer[i]);
-        if (ok) good();
-        else {
-          bad('Mauvais ordre.');
-          setTimeout(() => {
-            chosen.length = 0;
-            el.zone.querySelectorAll('#ring-order button').forEach(x => { x.disabled = false; x.style.opacity = '1'; });
-            if (state) state.textContent = '—';
-          }, 500);
-        }
-      }
-    };
-  });
+/** lit une heure dite à voix haute : « cinq heures trente », « 5:30 », « 17 h 45 » */
+function clockScore(ch, said) {
+  const raw = String(said || '').toLowerCase().replace(/[^0-9a-zàâäéèêëîïôöùûüç\s:-]/g, ' ');
+  // forme « 5:30 » / « 5 30 »
+  const nums = raw.match(/\d+/g);
+  if (nums && nums.length >= 2) {
+    const h = +nums[0], m = +nums[1];
+    if (h === ch.h && m === ch.m) return 1;
+    if (h === ch.h) return 0.6;
+  }
+  if (nums && nums.length === 1 && +nums[0] === ch.h) return 0.5;
+  // forme en mots : on traduit chaque mot en nombre, puis on prend h et m
+  const words = raw.split(/[\s-]+/).filter(Boolean);
+  const vals = words.map(w => Ch.wordsToNumber(w)).filter(v => v != null);
+  if (vals.length >= 2) {
+    const h = vals[0], m = vals[vals.length - 1];
+    if (h === ch.h && m === ch.m) return 1;
+    if (h === ch.h) return 0.6;
+  }
+  return 0;
 }
 
 function uiClock(ch) {
-  const steps = ch.steps || [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+  // un vrai cadran : aiguilles dessinées, aucun chiffre affiché
+  const H = ((ch.h % 12) * 30) + (ch.m / 60) * 30;
+  const M = ch.m * 6;
   el.zone.innerHTML =
-    '<div class="clockq" id="ring-cq">-- : --</div>' +
-    '<p class="small muted center" style="margin:6px 0 10px">Fais défiler les heures et les minutes.</p>' +
-    '<div class="dialrow">' +
-    '<select id="ring-h">' + Array.from({ length: 24 }, (_, i) =>
-      '<option value="' + i + '">' + String(i).padStart(2, '0') + ' h</option>').join('') + '</select>' +
-    '<select id="ring-m">' + steps.map(i =>
-      '<option value="' + i + '">' + String(i).padStart(2, '0') + '</option>').join('') + '</select>' +
-    '</div>' +
-    '<button class="btn primary" id="ring-ok" style="margin-top:12px">Valider</button>';
-  const h = $('#ring-h'), m = $('#ring-m');
-  const upd = () => {
-    $('#ring-cq').textContent = String(+h.value).padStart(2, '0') + ' : ' + String(+m.value).padStart(2, '0');
-  };
-  h.onchange = upd; m.onchange = upd; upd();
-  $('#ring-ok').onclick = () => {
-    const target = ch.h * 60 + ch.m;
-    const got = (+h.value) * 60 + (+m.value);
-    if (Math.abs(target - got) <= 3) good(); else bad('Ce n\'est pas l\'heure.');
+    '<div class="stage">' +
+      '<div class="clockface"><svg viewBox="0 0 100 100" aria-hidden="true">' +
+        '<circle cx="50" cy="50" r="46" fill="#101420" stroke="rgba(255,255,255,.2)" stroke-width="2"/>' +
+        Array.from({ length: 12 }, (_, i) => {
+          const a = (i * 30) * Math.PI / 180;
+          const x1 = 50 + Math.sin(a) * 39, y1 = 50 - Math.cos(a) * 39;
+          const x2 = 50 + Math.sin(a) * 44, y2 = 50 - Math.cos(a) * 44;
+          return '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) +
+            '" y2="' + y2.toFixed(1) + '" stroke="rgba(255,255,255,.5)" stroke-width="' + (i % 3 === 0 ? 3 : 1.6) + '"/>';
+        }).join('') +
+        '<line x1="50" y1="50" x2="' + (50 + Math.sin(H * Math.PI / 180) * 22).toFixed(1) + '" y2="' +
+          (50 - Math.cos(H * Math.PI / 180) * 22).toFixed(1) + '" stroke="#ffd166" stroke-width="5" stroke-linecap="round"/>' +
+        '<line x1="50" y1="50" x2="' + (50 + Math.sin(M * Math.PI / 180) * 34).toFixed(1) + '" y2="' +
+          (50 - Math.cos(M * Math.PI / 180) * 34).toFixed(1) + '" stroke="#ff2e54" stroke-width="3" stroke-linecap="round"/>' +
+        '<circle cx="50" cy="50" r="3" fill="#fff"/>' +
+      '</svg></div>' +
+      '<button class="talkbtn" id="ring-mic">🎙 JE LIS L\'HEURE</button>' +
+      '<button class="linkbtn" id="ring-key">Je préfère taper</button>' +
+    '</div>';
+
+  const d = dictate({
+    btn: $('#ring-mic'),
+    label: '🎙 JE LIS L\'HEURE',
+    onResult: alts => {
+      const best = bestOf(alts, a => clockScore(ch, a));
+      if (clockScore(ch, best) >= 0.9) good();
+      else bad('J\'ai entendu « ' + best + ' ». Il est ' + ch.h + ' heures ' + ch.m + '.');
+    },
+    onFail: why => { try { el.hint.textContent = why; } catch (e) {} }
+  });
+  if (!d) { $('#ring-mic').style.display = 'none'; $('#ring-key').style.display = 'block'; }
+  else setTimeout(() => { try { d.start(); } catch (e) {} }, 600);
+
+  $('#ring-key').onclick = () => {
+    el.zone.innerHTML = '<input class="answer" id="ring-answer" placeholder="Ex. 5:30">' +
+      '<button class="btn primary" id="ring-ok" style="margin-top:10px">Valider</button>';
+    const inp = $('#ring-answer');
+    const go = () => {
+      const m = String(inp.value).match(/(\d{1,2})\D+(\d{1,2})/) || [];
+      if (+m[1] === ch.h && +m[2] === ch.m) good(); else bad(null);
+    };
+    $('#ring-ok').onclick = go;
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    try { inp.focus(); } catch (e) {}
   };
 }
 
 function uiSpeak(ch) {
   el.zone.innerHTML =
-    '<button class="tapzone" id="ring-say">🎙 DIS-LE<br><span style="font-size:13px;font-weight:600;opacity:.7">Appuie puis parle</span></button>' +
-    '<p class="small muted center" id="ring-mic" style="margin:10px 0 0">Le micro est optionnel.</p>' +
-    '<button class="btn" id="ring-say-ok" style="margin-top:10px">Je l\'ai dit — valider</button>';
-  const btn = $('#ring-say'), info = $('#ring-mic'), manual = $('#ring-say-ok');
-  manual.onclick = () => good();
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
+    '<button class="talkbtn" id="ring-mic">🎙 DIS-LE</button>' +
+    '<p class="small muted center" id="ring-mic-info" style="margin:10px 0 0">Dis la phrase à voix haute.</p>' +
+    '<button class="linkbtn" id="ring-say-ok">Je l\'ai dit — valider</button>';
+  const info = $('#ring-mic-info');
+  $('#ring-say-ok').onclick = () => good();
+
+  const d = dictate({
+    btn: $('#ring-mic'),
+    label: '🎙 DIS-LE',
+    onResult: alts => {
+      const best = bestOf(alts, a => Ch.looseEqual(ch.answer, a) ? 1 : scoreAnswer(ch, a));
+      info.textContent = '« ' + best + ' »';
+      if (scoreAnswer(ch, best) >= 0.75 || Ch.looseEqual(ch.answer, best)) good();
+      else {
+        try { el.hint.textContent = 'Ce n\'est pas la phrase.'; } catch (e) {}
+        bad('J\'ai entendu « ' + best + ' ».', true);
+      }
+    },
+    onFail: why => { info.textContent = why; }
+  });
+  if (!d) {
     info.textContent = 'Reconnaissance vocale indisponible ici : dis-le fort et valide.';
-    btn.onclick = () => { info.textContent = 'Bien. Valide en dessous.'; };
-    return;
+    $('#ring-mic').onclick = () => { info.textContent = 'Bien. Valide en dessous.'; };
+  } else {
+    setTimeout(() => { try { d.start(); } catch (e) {} }, 600);
   }
-  let rec = null;
-  btn.onclick = () => {
-    if (rec) { try { rec.abort(); } catch (e) {} }
-    try { rec = new SR(); } catch (e) { info.textContent = 'Micro indisponible.'; return; }
-    rec.lang = 'fr-FR'; rec.interimResults = false; rec.maxAlternatives = 3;
-    info.textContent = 'Je t\'écoute…';
-    Sound.duck(5000);
-    let done = false;
-    const fallback = setTimeout(() => {
-      if (done) return;
-      done = true;
-      info.textContent = 'Je n\'ai rien entendu : valide à la main.';
-      try { rec.abort(); } catch (e) {}
-    }, 6500);
-    rec.onresult = e => {
-      done = true; clearTimeout(fallback);
-      const said = [...e.results[0]].map(x => Ch.normalize(x.transcript)).join(' ');
-      info.textContent = '« ' + said + ' »';
-      const target = Ch.normalize(ch.answer);
-      if (said.includes(target) || target.includes(said.split(' ')[0] || '')) good();
-      else bad('Je n\'ai pas entendu ça.', true);
-    };
-    rec.onerror = () => { done = true; clearTimeout(fallback); info.textContent = 'Micro refusé : valide en dessous.'; };
-    rec.onend = () => clearTimeout(fallback);
-    try { rec.start(); } catch (e) { info.textContent = 'Micro indisponible : valide en dessous.'; }
-  };
 }
 
 /* ===========================================================
-   LE PERROQUET
-   =========================================================== */
-/* ===========================================================
-   LE PERROQUET — en grand, sur son perchoir, et interactif
+   LE PERROQUET — l'affiche, et rien d'autre
    -----------------------------------------------------------
-   Trois choses en même temps :
-     1. il crie toutes les `ch.gap` ms (le bruit qui empêche le
-        demi-sommeil) ;
-     2. on peut le toucher pendant le défi — le caresser calme
-        ses cris (le jeu devient possible), l'asticoter les
-        redouble (et il se venge) ;
-     3. la phrase doit être dite à voix haute malgré lui.
+   Le modèle : un oiseau cadré serré, une phrase en gros, un cri,
+   un bouton. Pas de menu, pas de réglage : on répète, ou il se
+   moque. Il n'y a donc plus les boutons caresser / nourrir /
+   asticoter — il réagit tout seul, avec son humeur.
    =========================================================== */
 function uiParrot(ch) {
   const target = ch.need || 1;
   const D = (S && S.plan && S.plan.level) || (S && S.alarm && S.alarm.difficulty) || 2;
-  let ok = 0;               // combien de fois la phrase a été dite correctement
-  let yelling = null;       // le minuteur des cris
-  let rec = null;
-  let listening = false;
-  let calmUntil = 0;        // caresse = quelques secondes de répit
+  let ok = 0;
+  let yelling = null;
+  let calmUntil = 0;
 
   const p0 = Bird.state();
   const mood0 = Bird.moodOf(p0);
 
-  // Le défi devient une affiche : il n'y a plus de bulle de question en
-  // haut, la phrase EST le titre, et l'oiseau remplit l'écran.
   S.parrotStage = true;
   el.ring.classList.add('parrot-open');
   el.bubble.classList.add('parrot-mode');
   el.q.innerHTML = '« ' + escapeHtml(ch.phrase) + ' »';
-  el.hint.textContent = target > 1 ? 'Dis-le ' + target + ' fois, à voix haute, malgré lui.' : 'Dis-le à voix haute. Malgré lui.';
+  el.hint.textContent = target > 1
+    ? 'Dis-le ' + target + ' fois, à voix haute, malgré lui.'
+    : 'Dis-le à voix haute. Malgré lui.';
 
   el.zone.innerHTML =
     '<div class="parrotstage" id="parrot-stage">' +
       '<div class="stagebird" id="parrot-bird">' + Bird.svgParrotFront(mood0) + '</div>' +
       '<div class="stagecry" id="parrot-cry">…</div>' +
       '<div class="moodtag" id="parrot-mood">' + Bird.face(mood0) + ' ' + Bird.MOODS[mood0].label + '</div>' +
-    '</div>' +
-    '<div class="birdrow">' +
-      '<button class="birdbtn" id="parrot-pet">🤲 Caresser</button>' +
-      '<button class="birdbtn" id="parrot-feed">🌰 Nourrir</button>' +
-      '<button class="birdbtn tease" id="parrot-tease">👉 Asticoter</button>' +
     '</div>' +
     '<div class="parrotcount" id="parrot-count"></div>' +
     '<button class="talkbtn" id="parrot-mic">🎙 ' + (target > 1 ? 'RÉPÈTE (' + target + ' fois)' : 'RÉPÈTE') + '</button>' +
@@ -680,7 +954,6 @@ function uiParrot(ch) {
   const countEl = $('#parrot-count');
   const mic = $('#parrot-mic');
   const manual = $('#parrot-manual');
-  const stage = $('#parrot-stage');
 
   const drawCount = () => {
     countEl.innerHTML = Array.from({ length: target }, (_, i) =>
@@ -688,13 +961,12 @@ function uiParrot(ch) {
   };
   drawCount();
 
-  const setMood = (m, label) => {
+  const setMood = (m) => {
     birdEl.innerHTML = Bird.svgParrotFront(m);
-    moodEl.textContent = Bird.face(m) + ' ' + (label || Bird.MOODS[m].label);
+    moodEl.textContent = Bird.face(m) + ' ' + Bird.MOODS[m].label;
     moodEl.classList.remove('bump');
     void moodEl.offsetWidth;
     moodEl.classList.add('bump');
-    try { setClock(S && S.alarm && S.alarm.label); } catch (e) {}
   };
 
   const flap = () => {
@@ -721,21 +993,19 @@ function uiParrot(ch) {
     } catch (e) {}
   };
 
-  // --- les cris : le perroquet hurle par-dessus, de plus en plus fort ---
+  // ses cris : c'est le bruit qui empêche de se rendormir
   const shout = () => {
     if (!S) return;
     flap();
-    if (Date.now() < calmUntil) return;      // caressé : il se tait un instant
+    if (Date.now() < calmUntil) return;
     pop(Bird.noise());
   };
-
   const restartYelling = (gap) => {
     if (yelling) clearInterval(yelling);
     yelling = null;
     if (!ch.parrot) return;
     yelling = setInterval(shout, gap || ch.gap);
   };
-
   if (ch.parrot) {
     setTimeout(shout, 400);
     restartYelling(ch.gap);
@@ -743,7 +1013,6 @@ function uiParrot(ch) {
   } else {
     cry.textContent = '(le perroquet est parti)';
   }
-
   const stopYelling = () => { if (yelling) { clearInterval(yelling); yelling = null; } };
 
   const success = () => {
@@ -755,9 +1024,8 @@ function uiParrot(ch) {
       stopYelling();
       mic.disabled = true; mic.style.opacity = '.5';
       manual.disabled = true; manual.style.opacity = '.5';
-      const praise = Bird.comment(true);
       setMood('vaniteux');
-      pop(praise, 1.4);
+      pop(Bird.comment(true), 1.4);
       Bird.remember(true);
       setTimeout(() => { if (S && S.list[S.index] === ch) good(); }, 900);
     } else {
@@ -774,57 +1042,28 @@ function uiParrot(ch) {
     Bird.remember(false);
     try { el.hint.textContent = sass; } catch (e) {}
     bad(why || 'Le perroquet n\'a rien entendu de correct.', true);
-    if (ch.parrot) setTimeout(() => { if (S && yelling === null) restartYelling(); }, 1200);
+    if (ch.parrot) setTimeout(() => { if (S && yelling === null && S.list[S.index] === ch) restartYelling(); }, 1200);
   };
 
-  /* --- le toucher : caresser, nourrir, asticoter ------------------- */
-  const interact = kind => {
-    const r = Bird.touch(kind);
+  // le toucher reste : taper sur l'oiseau le calme deux secondes, sans menu
+  birdEl.onclick = () => {
+    const r = Bird.touch('pet');
     setMood(r.mood);
     flap();
-    pop(r.phrase, kind === 'tease' ? 1.7 : 1.5);
-    vibrate(kind === 'tease' ? 40 : 20);
-
-    if (r.gift) {
-      const g = document.createElement('div');
-      g.className = 'giftpop';
-      g.textContent = '+ ' + r.gift;
-      stage.appendChild(g);
-      setTimeout(() => g.remove(), 1600);
-    }
-
-    // caresser ou nourrir calme les cris quelques secondes : c'est le
-    // moment où la phrase peut passer. Asticoter les redouble.
-    if (kind === 'pet') { calmUntil = Date.now() + 2600; }
-    if (kind === 'feed') {
-      calmUntil = Date.now() + 4200;
-      if (ch.parrot) restartYelling(Math.round(ch.gap * 0.75));
-    }
-    if (kind === 'tease') {
-      calmUntil = 0;
-      if (ch.parrot) restartYelling(Math.max(700, Math.round(ch.gap * 0.55)));
-      setTimeout(() => {
-        if (!S || S.list[S.index] !== ch) return;
-        pop('Et voilà. Maintenant il crie plus vite. Bravo.');
-      }, 1500);
-    }
-    return r;
+    pop(r.phrase, 1.5);
+    vibrate(20);
+    calmUntil = Date.now() + 2600;
   };
 
-  $('#parrot-pet').onclick = () => interact('pet');
-  $('#parrot-feed').onclick = () => interact('feed');
-  $('#parrot-tease').onclick = () => interact('tease');
-  birdEl.onclick = () => interact('pet');
-  birdEl.oncontextmenu = e => { e.preventDefault(); interact('tease'); };
-
-  // --- la reconnaissance vocale, si l'appareil en a une ---
+  // --- la reconnaissance vocale ---
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
     mic.onclick = () => { cry.textContent = 'Pas de micro ici : valide en dessous.'; };
-    manual.onclick = () => success();   // repli honnête : pas de punition sans micro
+    manual.onclick = () => success();
     return;
   }
 
+  let rec = null, listening = false;
   mic.onclick = () => {
     if (!S) return;
     if (listening) { try { rec.abort(); } catch (e) {} }
@@ -836,14 +1075,13 @@ function uiParrot(ch) {
     mic.classList.add('listening');
     mic.textContent = '● J\'ÉCOUTE…';
     Sound.duck(6000);
-    calmUntil = Date.now() + 5000;      // il se penche pour écouter
+    calmUntil = Date.now() + 5000;
 
     let done = false;
     const guard = setTimeout(() => {
       if (done) return;
       done = true; listening = false;
-      mic.classList.remove('listening');
-      mic.textContent = '🎙 RÉPÈTE';
+      mic.classList.remove('listening'); mic.textContent = '🎙 RÉPÈTE';
       fail('Je n\'ai rien entendu.');
     }, 7000);
 

@@ -118,8 +118,17 @@ def main():
         if 'd' + d in have:
             chiffres[d] = 'd' + d
 
+    # locutions : fragments courts joués pendant une question (sayDigits)
+    sayfile = ROOT / 'voice' / 'say.json'
+    locutions = {}
+    if sayfile.exists():
+        for text, cid in json.loads(sayfile.read_text(encoding='utf-8')).items():
+            if cid in have:
+                locutions[key(text)] = cid
+
     manifest = {
         'version': 1,
+        'locutions': locutions,
         'voice': 'Moussa (voix enregistrée)',
         'phrases': phrases,
         'mots': wordclips,

@@ -33,5 +33,9 @@
  "moins": "op-moins",
  "fois": "op-fois",
  "divisé par": "op-divise",
- "pour cent": "op-pourcent"
+ "pour cent": "op-pourcent",
+ "Réponds à voix haute.": "v06",
+ "Répète après moi.": "v07",
+ "Quelle heure est-il sur le cadran ?": "v08",
+ "Dis-le à voix haute. Malgré lui.": "v09"
 }
