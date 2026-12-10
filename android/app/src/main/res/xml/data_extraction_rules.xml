@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Les réveils et statistiques restent sur l'appareil : rien ne part dans
+  une sauvegarde cloud, rien ne transit par un transfert d'appareil.
+  Une alarme qui fuit les habitudes de sommeil n'a aucune raison d'exister.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

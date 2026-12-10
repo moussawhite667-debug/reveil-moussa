@@ -4,12 +4,12 @@ plugins {
 
 android {
     namespace 'com.moussa.reveil'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.moussa.reveil"
         minSdk 24
-        targetSdk 34
+        targetSdk 36
         // la CI passe -Pvc=<numéro de build> : la version ne fait que monter,
         // condition pour qu'Android accepte une mise à jour par-dessus.
         versionCode (project.findProperty('vc') ? project.property('vc').toInteger() : 1)
@@ -30,15 +30,19 @@ android {
         }
     }
 
+    // pas de fichiers de symboles ni de journaux en production
     buildTypes {
         release {
-            minifyEnabled false
+            // le code est rétréci et obfusqué : moins de surface, plus difficile à retourner
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (System.getenv("KEYSTORE_FILE") != null) {
                 signingConfig signingConfigs.stable
             }
         }
         debug {
+            // jamais livré : la signature stable sert uniquement à tester une mise à jour
             if (System.getenv("KEYSTORE_FILE") != null) {
                 signingConfig signingConfigs.stable
             }
@@ -48,6 +52,12 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/*.kotlin_module', 'DebugProbesKt.bin']
+        }
     }
 
     // la PWA est embarquée telle quelle dans les assets

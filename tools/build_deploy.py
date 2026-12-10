@@ -102,7 +102,7 @@ manifest = '''{
 (OUT / 'manifest.webmanifest').write_text(manifest, encoding='utf-8')
 
 # ---------- 6. service worker (sans fichiers audio) ----------
-sw = '''const V = 'moussa-v1.5.0';
+sw = '''const V = 'moussa-v1.6.0';
 const CORE = V + '-core';
 const PRECACHE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
@@ -196,6 +196,12 @@ self.addEventListener('periodicsync', e => {
 (OUT / 'sw.js').write_text(sw, encoding='utf-8')
 
 # ---------- 7. petits fichiers annexes ----------
+# page de confidentialité : exigée par Google Play, utile de toute façon
+import shutil as _sh2
+_pol = ROOT / 'confidentialite.html'
+if _pol.exists():
+    _sh2.copy2(_pol, OUT / 'confidentialite.html')
+
 (OUT / 'robots.txt').write_text('User-agent: *\nAllow: /\n', encoding='utf-8')
 (OUT / '_headers').write_text(
     '/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n  Referrer-Policy: no-referrer\n'

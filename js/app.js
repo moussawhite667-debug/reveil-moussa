@@ -6,13 +6,14 @@ import * as Sound from './sound.js';
 import * as Voice from './voice.js';
 import * as Brain from './brain.js';
 import * as Update from './update.js';
+import * as Secure from './secure.js';
 import * as Ch from './challenges.js';
 import * as Notify from './notify.js';
 import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -662,7 +663,7 @@ function bindSettings() {
     }
   };
   $('#s-export').onclick = () => {
-    const data = JSON.stringify(Store.get(), null, 2);
+    const data = Secure.wrapExport(Store.get(), VERSION);
     const blob = new Blob([data], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -675,16 +676,19 @@ function bindSettings() {
   $('#s-file').onchange = e => {
     const f = e.target.files[0];
     if (!f) return;
+    // refus immédiat d'un fichier anormalement gros
+    if (f.size > Secure.MAX_IMPORT_BYTES) { toast('Fichier trop volumineux.'); return; }
     const r = new FileReader();
     r.onload = () => {
+      const chk = Secure.readImport(String(r.result || ''));
+      if (!chk.ok) { toast(chk.message); return; }
       try {
-        const d = JSON.parse(r.result);
-        if (!d.alarms) throw new Error('format');
-        localStorage.setItem(Store.LS_KEY, JSON.stringify(d));
+        localStorage.setItem(Store.LS_KEY, JSON.stringify(chk.data));
         Store.load(); renderAll();
-        toast('Sauvegarde importée');
-      } catch (err) { toast('Fichier invalide'); }
+        toast(chk.message);
+      } catch (err) { toast('Import impossible.'); }
     };
+    r.onerror = () => toast('Lecture du fichier impossible.');
     r.readAsText(f);
   };
   $('#s-theme').onclick = () => {

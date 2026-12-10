@@ -13,14 +13,19 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
     <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- batterie : l'app ouvre simplement la page système, sans permission déclarée -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:hasFragileUserData="true"
+        android:debuggable="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -31,6 +36,8 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:screenOrientation="portrait"
+            android:allowTaskReparenting="false"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:theme="@style/Theme.ReveilMoussa">
@@ -60,7 +67,8 @@
         <!-- Réception des alarmes programmées -->
         <receiver
             android:name=".AlarmReceiver"
-            android:exported="false" />
+            android:exported="false"
+            android:permission="android.permission.SCHEDULE_EXACT_ALARM" />
 
         <!-- Reprogrammation après un redémarrage -->
         <receiver
@@ -74,5 +82,15 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- fournit l'APK de mise à jour à l'installateur, sans URI file:// -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.moussa.reveil.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
 </manifest>

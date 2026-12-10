@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Aucune connexion en clair. L'application n'utilise que HTTPS :
+  les clips de voix sont embarqués, et le seul appel réseau est la
+  vérification de mise à jour vers github.com.
+  Les certificats système sont utilisés ; le mode debug n'autorise
+  rien de plus.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">githubassets.com</domain>
+    </domain-config>
+</network-security-config>

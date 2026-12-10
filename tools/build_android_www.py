@@ -15,6 +15,7 @@ aucun fichier à aller chercher : rien ne peut être bloqué.
   python3 tools/build_android_www.py
 """
 import pathlib, re, shutil, subprocess, sys
+import md2html
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ANDROID = ROOT / 'android' / 'app' / 'src' / 'main'
@@ -31,6 +32,14 @@ def need_esbuild():
 
 
 def main():
+    # la page de confidentialité est regénérée depuis sa source markdown
+    try:
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import md2html as _md
+        _md.build()
+    except Exception as _e:
+        print('avertissement : page de confidentialité non regénérée', _e)
+
     need_esbuild()
     if not ESBUILD.exists():
         print('!! esbuild introuvable. Lance : npm i -D esbuild')
@@ -64,6 +73,11 @@ def main():
     html = re.sub(r'<img[^>]*icons/[^>]*>', '', html)
     html = html.replace('<span id="ver">v1.0</span>', "<span id=\"ver\">v1.3.0</span>")
 
+    # dans l'APK, une nouvelle fenêtre n'existe pas : le lien de confidentialité
+    # doit s'ouvrir dans la même vue
+    html = html.replace('href="confidentialite.html" target="_blank" rel="noopener"',
+                        'href="confidentialite.html"')
+
     # une origine virtuelle : les chemins relatifs (clips de voix, sons)
     # pointent alors vers https://app.moussa.local/ au lieu de file:///
     base = '<base href="https://app.moussa.local/index.html">\n'
@@ -79,6 +93,12 @@ def main():
 
     # la page autonome
     (ASSETS / 'index.html').write_text(html, encoding='utf-8')
+
+    # la politique de confidentialité, embarquée elle aussi
+    import shutil as _sh
+    _pol = ROOT / 'confidentialite.html'
+    if _pol.exists():
+        _sh.copy2(_pol, ASSETS / 'confidentialite.html')
 
     # les sons et la voix restent des fichiers : ils se chargent par fetch/audio,
     # ce qui fonctionne sans module et sans CORS.

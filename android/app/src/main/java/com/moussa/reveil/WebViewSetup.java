@@ -11,49 +11,76 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import androidx.core.app.ActivityCompat;
 
 /** Réglages communs aux deux WebView (app + écran d'alarme). */
 public class WebViewSetup {
 
-    public static void apply(WebView web, Activity activity) {
+    public static void apply(final WebView web, final Activity activity) {
         WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setAllowFileAccess(true);
-        s.setAllowContentAccess(true);
-        s.setMediaPlaybackRequiresUserGesture(false);   // indispensable pour que le son démarre seul
+
+        // --- durcissement : l'application n'ouvre aucun fichier local,
+        //     n'exécute que sa propre page, et refuse tout contenu mixte ---
+        s.setJavaScriptEnabled(true);                  // la page en a besoin
+        s.setAllowFileAccess(false);                   // aucun fichier local exposé
+        s.setAllowContentAccess(false);                // aucun fournisseur de contenu
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setDomStorageEnabled(true);                  // réveils, réglages, statistiques
+        s.setDatabaseEnabled(false);
+        s.setGeolocationEnabled(false);
+        s.setSaveFormData(false);                      // jamais de saisie conservée
+        s.setSavePassword(false);
+        s.setMediaPlaybackRequiresUserGesture(false);  // la voix doit démarrer seule
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportZoom(false);
         s.setTextZoom(100);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            s.setSafeBrowsingEnabled(true);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // pas de contenu tiers : la page et ses fichiers, rien d'autre
+            web.setForceDarkAllowed(false);
         }
 
-        // filet de sécurité : si une page est un jour ouverte en file://,
-        // les modules JavaScript et le stockage local doivent quand même passer
-        try {
-            s.setAllowFileAccessFromFileURLs(true);
-            s.setAllowUniversalAccessFromFileURLs(true);
-            s.setDomStorageEnabled(true);
-            s.setDatabaseEnabled(true);
-        } catch (Exception ignored) { }
-
-        // autorise le micro pour les défis « dis-le à voix haute »
+        // un seul WebChromeClient : permissions (micro, caméra) + journaux muets
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return;
-                // micro (défis « dis-le à voix haute ») et caméra (preuves photo)
-                activity.runOnUiThread(() -> {
-                    ActivityCompat.requestPermissions(activity,
-                            new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 11);
-                });
-                request.grant(request.getResources());
+
+                // on n'accorde que ce que l'app utilise réellement, et seulement
+                // à notre propre page (jamais à un cadre ou une origine tierce)
+                String origin = request.getOrigin() != null ? request.getOrigin().toString() : "";
+                boolean ours = origin.startsWith("https://app.moussa.local") || origin.startsWith("file://");
+                if (!ours) { request.deny(); return; }
+
+                final List<String> allowed = new ArrayList<>();
+                for (String r : request.getResources()) {
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) ||
+                        PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                        allowed.add(r);
+                    }
+                }
+                if (allowed.isEmpty()) { request.deny(); return; }
+
+                activity.runOnUiThread(() -> ActivityCompat.requestPermissions(activity,
+                        new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 11));
+                request.grant(allowed.toArray(new String[0]));
+            }
+
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+                return true;   // consommé : rien dans logcat en production
             }
         });
 
@@ -90,6 +117,7 @@ public class WebViewSetup {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 if (url.startsWith("file://")) return false;
+                // les pages de l'application (confidentialité) restent dedans
                 if (url.startsWith(AssetPage.ORIGIN)) return false;
                 try {
                     activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));

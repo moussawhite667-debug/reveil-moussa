@@ -17,10 +17,17 @@ import java.util.List;
  */
 public class AlarmStore {
 
+    // garde-fou : le pont JavaScript ne peut pas remplir le stockage
+    private static final int MAX_ALARMS = 64;
+    private static final int MAX_LABEL = 80;
+
     private static final String PREF = "reveil_moussa";
     private static final String KEY = "alarms";
 
     public static void save(Context ctx, List<Alarm> alarms) {
+        if (alarms != null && alarms.size() > MAX_ALARMS) {
+            alarms = alarms.subList(0, MAX_ALARMS);
+        }
         JSONArray arr = new JSONArray();
         for (Alarm a : alarms) {
             try {

@@ -54,7 +54,9 @@ public final class Updater {
         new Thread(() -> {
             File out = null;
             try {
-                out = new File(activity.getCacheDir(), "reveil-moussa-maj.apk");
+                File dir = new File(activity.getCacheDir(), "updates");
+                if (!dir.exists() && !dir.mkdirs()) throw new Exception("dossier");
+                out = new File(dir, "reveil-moussa-maj.apk");
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setInstanceFollowRedirects(true);
                 c.setConnectTimeout(20000);
@@ -62,12 +64,20 @@ public final class Updater {
                 c.connect();
                 if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
 
+                // garde-fou : un APK ne fait pas 300 Mo, au-delà c'est une anomalie
+                final long MAX = 300L * 1024 * 1024;
+                long total = 0;
                 try (InputStream in = c.getInputStream();
                      FileOutputStream fos = new FileOutputStream(out)) {
                     byte[] buf = new byte[16384];
                     int n;
-                    while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > MAX) throw new Exception("fichier trop volumineux");
+                        fos.write(buf, 0, n);
+                    }
                 }
+                if (total < 1024 * 1024) throw new Exception("fichier incomplet");
 
                 final File apk = out;
                 main.post(() -> open(activity, apk));
@@ -82,22 +92,18 @@ public final class Updater {
 
     private static void open(Activity activity, File apk) {
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(Uri.fromFile(apk), "application/vnd.android.package-archive");
-            i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // une URI de contenu, jamais un chemin de fichier : l'installateur
+            // n'a accès qu'à ce seul fichier, pour cette seule opération
+            Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                    activity, "com.moussa.reveil.updates", apk);
+            Intent i = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+            i.setData(uri);
+            i.putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true);
+            i.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             activity.startActivity(i);
         } catch (Exception e) {
-            // repli : certains appareils refusent file:// — on passe par le cache partagé
-            try {
-                Intent i = new Intent(Intent.ACTION_INSTALL_PACKAGE);
-                i.setData(Uri.fromFile(apk));
-                i.putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true);
-                i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                activity.startActivity(i);
-            } catch (Exception e2) {
-                Toast.makeText(activity, "Ouvre le dossier Téléchargements pour installer.",
-                        Toast.LENGTH_LONG).show();
-            }
+            Toast.makeText(activity, "Installation impossible : ouvre les téléchargements.",
+                    Toast.LENGTH_LONG).show();
         }
     }
 }

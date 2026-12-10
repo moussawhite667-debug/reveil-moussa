@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Politique de confidentialité — Réveil Moussa</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0a0b14;color:#e6e8f0;
+ font:16px/1.68 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+ -webkit-text-size-adjust:100%}
+main{max-width:760px;margin:0 auto;padding:34px 22px 90px}
+h1{font-size:27px;line-height:1.22;letter-spacing:-.02em;margin:0 0 8px;color:#fff}
+h2{font-size:19px;margin:36px 0 10px;color:#fff}
+h3{font-size:16px;margin:24px 0 8px}
+p{margin:12px 0}
+a{color:#8b7bff}
+strong{color:#fff}
+code{background:#181c2e;padding:2px 6px;border-radius:5px;font-size:13px;
+ word-break:break-all}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;display:block;
+ overflow-x:auto}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #22283c;vertical-align:top}
+th{color:#a9b1c9;font-weight:600;font-size:12px;text-transform:uppercase;
+ letter-spacing:.05em;white-space:nowrap}
+blockquote{margin:16px 0;padding:12px 16px;border-left:3px solid #ff3f6c;
+ background:#12101a;border-radius:0 8px 8px 0;color:#cfd4e6}
+blockquote p{margin:0}
+hr{border:0;border-top:1px solid #22283c;margin:34px 0}
+ul{padding-left:20px;margin:12px 0}
+li{margin:7px 0}
+</style>
+</head>
+<body><main>
+<h1>Politique de confidentialité — Réveil Moussa</h1>
+<p><strong>Dernière mise à jour : 10 décembre 2026</strong></p>
+<p>Réveil Moussa est une application de réveil qui ne se coupe qu'après des défis. Cette page explique, sans détour, quelles données l'application utilise et ce qu'elle n'en fait pas.</p>
+<h2>En une phrase</h2>
+<p><strong>Aucune donnée n'est collectée, aucun compte n'est créé, aucun serveur ne reçoit quoi que ce soit.</strong> Tout ce que fait l'application reste sur votre téléphone.</p>
+<h2>Ce qui est stocké sur l'appareil</h2>
+<table>
+<tr><th>Donnée</th><th>Pourquoi</th><th>Où</th></tr>
+<tr><td>Votre prénom (facultatif)</td><td>Moussa vous appelle par votre nom</td><td>stockage local du téléphone</td></tr>
+<tr><td>Réveils, horaires, jours</td><td>faire sonner l'alarme</td><td>stockage local + réglages Android</td></tr>
+<tr><td>Réglages (difficulté, voix, photo)</td><td>retrouver vos préférences</td><td>stockage local</td></tr>
+<tr><td>Statistiques (réveils réussis, erreurs, reports)</td><td>le cerveau adapte la difficulté</td><td>stockage local</td></tr>
+<tr><td>Photos de preuve des tâches</td><td>prouver qu'une tâche est faite</td><td><strong>en mémoire seulement</strong>, jamais enregistrées</td></tr>
+</table>
+<p>Ces données ne quittent jamais l'appareil. Elles ne sont ni transmises, ni sauvegardées dans le cloud, ni copiées lors d'un changement de téléphone (le transfert automatique est explicitement désactivé).</p>
+<h2>Ce qui n'est jamais demandé</h2>
+<p>L'application <strong>ne demande pas</strong> et <strong>n'utilise pas</strong> :</p>
+<ul><li>votre position géographique</li><li>vos contacts, votre carnet d'adresses</li><li>vos photos ou fichiers existants (seule la caméra est ouverte, pour prendre</li></ul>
+<p>une photo de preuve au moment du défi)</p>
+<ul><li>vos SMS, votre journal d'appels</li><li>votre identifiant publicitaire</li><li>aucun compte, aucun courriel, aucun mot de passe</li></ul>
+<h2>La caméra et le microphone</h2>
+<p>La <strong>caméra</strong> ne s'ouvre que lorsqu'une tâche du matin demande une photo de preuve, et seulement après que vous avez appuyé sur le bouton. L'image reste en mémoire vive le temps du défi, puis elle est oubliée : elle n'est ni enregistrée sur l'appareil, ni envoyée.</p>
+<p>Le <strong>microphone</strong> n'est utilisé que pour les défis « dis-le à voix haute », et seulement si vous activez ce type de défi. Aucun enregistrement n'est conservé. Sur Android, la reconnaissance vocale est assurée par le système ; selon votre appareil, Google peut traiter cet audio selon sa propre politique.</p>
+<h2>La seule connexion réseau</h2>
+<p>L'application vérifie <strong>une fois par jour</strong> si une nouvelle version existe, en téléchargeant un petit fichier JSON depuis GitHub :</p>
+<p><code>https://github.com/moussawhite667-debug/reveil-moussa/releases/download/latest/latest.json</code></p>
+<p>Cette requête ne contient <strong>aucune donnée personnelle</strong> : ni identifiant, ni statistique, ni contenu. Elle révèle uniquement à GitHub qu'une adresse IP a consulté un fichier public — comme n'importe quelle visite de site web. GitHub applique sa propre politique de confidentialité à cette requête.</p>
+<p>Si une mise à jour existe, l'application télécharge l'APK depuis le même dépôt, puis Android affiche son écran d'installation. Vous pouvez refuser.</p>
+<p>Aucune autre connexion n'est effectuée. L'application fonctionne entièrement hors ligne, y compris l'alarme, les sons et la voix.</p>
+<h2>Les sons et la voix</h2>
+<p>La voix de Moussa est constituée de fichiers audio <strong>embarqués dans l'application</strong>. Ils ne sont pas téléchargés et aucune synthèse vocale externe n'est sollicitée lorsque ces fichiers sont disponibles. Si un extrait manque, l'application utilise la voix du système Android, qui fonctionne localement.</p>
+<h2>Les enfants</h2>
+<p>L'application ne s'adresse pas spécifiquement aux enfants et ne collecte aucune donnée les concernant, comme elle ne collecte aucune donnée du tout.</p>
+<h2>Vos droits</h2>
+<p>Comme aucune donnée n'est collectée par l'éditeur, il n'y a rien à consulter, à corriger ou à supprimer de son côté. Vous gardez la maîtrise totale de ce qui est sur votre téléphone :</p>
+<ul><li><strong>Tout effacer</strong> dans les réglages de l'application supprime réveils, réglages</li></ul>
+<p>et statistiques.</p>
+<ul><li>Désinstaller l'application supprime définitivement l'ensemble de ces données.</li></ul>
+<h2>Publicité et revente</h2>
+<p>Il n'y a <strong>aucune publicité</strong>, aucun traqueur, aucun outil d'analyse, et aucune donnée n'est vendue ou transmise à un tiers. Jamais.</p>
+<h2>Modifications</h2>
+<p>Si cette politique change, la date en haut de page sera mise à jour et la nouvelle version sera publiée à la même adresse. Un changement majeur serait signalé dans les notes de version de l'application.</p>
+<h2>Contact</h2>
+<p>Pour toute question sur cette politique : <strong>moussawhite667@gmail.com</strong></p>
+<p>Le code source complet de l'application est public : https://github.com/moussawhite667-debug/reveil-moussa</p>
+</main></body>
+</html>

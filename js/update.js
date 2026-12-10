@@ -13,6 +13,7 @@
    =========================================================== */
 
 import * as Store from './store.js';
+import { trustedUrl } from './secure.js';
 
 const CHANNEL = 'https://github.com/moussawhite667-debug/reveil-moussa/releases/download/latest/latest.json';
 const APK_URL = 'https://github.com/moussawhite667-debug/reveil-moussa/releases/download/latest/reveil-moussa.apk';
@@ -58,11 +59,15 @@ export async function check() {
     ? info.versionCode > mine
     : String(info.versionName || '') !== currentVersion();
 
+  // une mise à jour ne vient que de nos propres canaux : tout le reste est refusé
+  const apk = info.apk || APK_URL;
+  if (!trustedUrl(apk)) return null;
+
   return Object.assign({}, info, {
     newer,
     current: currentVersion(),
     currentCode: mine,
-    apk: info.apk || APK_URL
+    apk
   });
 }
 
@@ -81,6 +86,8 @@ export function due(hours = 12) {
  */
 export async function install(info) {
   if (!info || !info.apk) return { ok: false, message: 'Aucune mise à jour à installer.' };
+  // dernière barrière avant de confier une adresse au système
+  if (!trustedUrl(info.apk)) return { ok: false, message: 'Adresse de mise à jour refusée.' };
 
   if (isNative()) {
     try {

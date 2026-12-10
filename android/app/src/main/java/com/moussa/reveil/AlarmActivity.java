@@ -35,6 +35,9 @@ public class AlarmActivity extends AppCompatActivity {
                     | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // pas de capture d'écran ni d'enregistrement de l'écran d'alarme
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE);
 
         String label = getIntent().getStringExtra("label");
         web = new WebView(this);
