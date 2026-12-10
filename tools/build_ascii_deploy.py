@@ -147,6 +147,14 @@ import shutil
 vsrc = ROOT / 'deploy' / 'voice'
 if vsrc.exists():
     shutil.copytree(vsrc, OUT / 'voice', dirs_exist_ok=True)
+    # la politique de confidentialité : on force les entités HTML pour que le
+    # fichier reste 100 % ASCII, comme tout le reste de ce build
+    pol = ROOT / 'deploy' / 'confidentialite.html'
+    if pol.exists():
+        txt = pol.read_text(encoding='utf-8')
+        txt = txt.encode('ascii', 'xmlcharrefreplace').decode('ascii')
+        (OUT / 'confidentialite.html').write_text(txt, encoding='ascii')
+
     man = OUT / 'voice' / 'manifest.json'
     if man.exists():   # JSON échappé en \uXXXX, donc 100 % ASCII
         man.write_text(json.dumps(json.loads(man.read_text(encoding='utf-8')),
