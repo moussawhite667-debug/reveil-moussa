@@ -193,3 +193,44 @@ Réglages → **Exporter** pour une sauvegarde JSON, **Importer** pour la restau
 3. **Voix humaine** : enregistrer une vraie voix grave de « Moussa » (10 phrases) donnerait
    un réveil bien plus marquant que la synthèse vocale.
 4. **Nuage optionnel** (Supabase) : synchronisation des réveils entre appareils.
+
+## Mettre le projet en ligne
+
+### 1. GitHub (dépôt + APK + PWA publique)
+
+Le dépôt Git local est déjà prêt (premier commit inclus). Pour le publier :
+
+```bash
+./publier-github.sh          # demande ton nom GitHub et un token (repo + workflow)
+```
+
+Guide détaillé : **[PUBLIER-GITHUB.md](PUBLIER-GITHUB.md)**.
+
+Ce que tu obtiens ensuite, automatiquement :
+
+| Déclencheur | Résultat |
+|---|---|
+| Onglet **Actions → APK Android → Run workflow** | APK signé (debug) dans les *Artifacts* |
+| `git tag v1.1.0 && git push origin v1.1.0` | Release GitHub avec l'APK attaché |
+| Push sur `main` + Pages activé sur *GitHub Actions* | PWA publique sur `https://TON_NOM.github.io/reveil-moussa/` |
+
+### 2. Version web compacte
+
+```bash
+./build_web.sh
+```
+
+→ `deploy/ascii/` : 58 Ko au total (JS + CSS minifiés, app compressée en gzip
+décompressée par le navigateur, icône SVG, service worker). Aucun fichier
+binaire : cette version se déploie n'importe où (Vercel, Netlify, Pages).
+Les sons sont alors **synthétisés** par WebAudio au lieu d'être des WAV, et
+la voix reste celle du téléphone (SpeechSynthesis).
+
+### 3. Ce qui est publié
+
+- **PWA** : installable, hors-ligne, notification d'alarme + sonnerie dès que
+  l'écran se rallume. Limite honnête : aucun navigateur ne permet de sonner
+  app tuée — c'est ce que règle l'APK.
+- **APK** : alarme exacte Android (écran verrouillé, app fermée, après
+  redémarrage) + service de premier plan + écran de défis par-dessus le
+  verrouillage.
