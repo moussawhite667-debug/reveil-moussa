@@ -987,7 +987,7 @@ function uiSerment(ch) {
       '<div class="serment-count" id="srm-count">Dire la phrase pour couper l\'alarme</div>' +
     '</div>' +
     '<button class="talkbtn" id="srm-mic">🎙 JE LE DIS</button>' +
-    '<p class="small muted center" id="srm-heard" style="min-height:18px;margin:8px 0 0">Le micro se tend tout seul.</p>' +
+    '<p class="small muted center" id="srm-heard" style="min-height:18px;margin:8px 0 0">Tu appuies quand tu es prêt. Rien n\'écoute en attendant.</p>' +
     '<button class="linkbtn" id="srm-kb">Je ne peux pas parler — écrire la phrase</button>';
 
   const box = $('#srm'), phraseEl = $('#srm-phrase'), bar = $('#srm-bar'),
@@ -996,6 +996,8 @@ function uiSerment(ch) {
   let dead = false;
   let rec = null;
   let timer = null;
+  let relances = 0;
+  let heardSomething = false;
   let best = { hits: [], ratio: 0, said: 0, need: 1, done: false };
 
   const paint = pr => {
@@ -1072,23 +1074,34 @@ function uiSerment(ch) {
       let txt = '';
       for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript + ' ';
       last = txt.trim();
+      if (last) heardSomething = true;
       judge(last);
     };
     rec.onerror = () => { mic.classList.remove('listening'); mic.textContent = '🎙 JE LE DIS'; };
     rec.onend = () => {
       mic.classList.remove('listening');
       mic.textContent = '🎙 JE LE DIS';
-      // si ce n'est pas fini, on relance : le serment ne s'arrête pas tout seul
-      if (!dead && timer !== null) { timer = setTimeout(() => { try { rec.start(); } catch (e) {} }, 500); }
+      // on relance UNE seule fois, et seulement si tu avais ouvert le micro
+      // ET si tu as dit quelque chose. Un silence ne justifie pas de rouvrir
+      // le micro : c'est comme ça qu'il finissait par tourner tout seul.
+      if (!dead && mic.dataset.armed === '1' && heardSomething && ++relances < 2) {
+        timer = setTimeout(() => { try { rec.start(); } catch (e) {} }, 500);
+      } else if (!dead) {
+        mic.dataset.armed = '0';
+        if (heard) heard.textContent = 'Le micro est fermé. Appuie à nouveau pour reparler.';
+      }
     };
+    mic.dataset.armed = '1';
+    relances = 0;
+    heardSomething = false;
     try { rec.start(); timer = 0; } catch (e) { timer = null; }
   };
 
   mic.onclick = () => { if (!dead) startMic(); };
+  // plus de micro qui se réveille seul : on annonce, et c'est toi qui ouvres
   setTimeout(() => {
     if (dead) return;
-    startMic();
-    Voice.say('Dis ta phrase. Toute ta phrase.', { settings: Store.get().settings, duck: true });
+    Voice.say('Dis ta phrase, ou appuie sur le micro.', { settings: Store.get().settings, duck: true });
   }, 500);
 
   // plan B assumé : recopier la phrase, sans les petits mots — plus lent que parler
@@ -1338,6 +1351,8 @@ function uiDialog(ch) {
   let flow = Dialog.startFlow(ch);
   let rec = null;
   let armed = null;
+  let autoMic = false;
+  try { autoMic = Store.get().settings.listenMic === true; } catch (e) {}
   let dead = false;
 
   el.bubble.classList.add('dialog-mode');
@@ -1349,7 +1364,7 @@ function uiDialog(ch) {
       '<div class="dlg-line" id="dlg-line">…</div>' +
       '<div class="dlg-wave" id="dlg-wave"><i></i><i></i><i></i><i></i><i></i></div>' +
     '</div>' +
-    '<p class="small muted center" id="dlg-heard" style="min-height:18px">Le micro se tend tout seul après chaque réplique.</p>' +
+    '<p class="small muted center" id="dlg-heard" style="min-height:18px">Appuie sur le micro pour répondre. Rien n\'écoute en attendant.</p>' +
     '<button class="talkbtn" id="dlg-mic">🎙 JE RÉPONDS</button>' +
     '<button class="linkbtn" id="dlg-manual">Passer cette conversation</button>';
 
@@ -1389,18 +1404,33 @@ function uiDialog(ch) {
     // durée estimée : le temps de la phrase + ce que le nœud autorise
     const wait = node.auto ? ms + 250 : Math.max(ms + 1200, node.wait || 4000);
 
-    armed = setTimeout(() => {
-      if (dead || !S) return;
-      if (node.auto) {
+    // une réplique sans réponse attendue avance toute seule
+    if (node.auto) {
+      armed = setTimeout(() => {
+        if (dead || !S) return;
         const r = Dialog.advance(flow, '');
         const next = Dialog.currentNode(flow);
         if (next) sayNode(next);
         else finishDialog(true);
         void r;
-        return;
-      }
-      listen(node);
-    }, wait);
+      }, wait);
+      return;
+    }
+
+    // sinon : on tend le micro, mais c'est TOI qui appuies — sauf si tu as
+    // coché « le micro s'ouvre tout seul » dans les réglages. Par défaut : non.
+    mic.textContent = '🎙 RÉPONDS';
+    mic.classList.remove('listening');
+    if (autoMic) { listen(node); return; }
+    armed = setTimeout(() => {
+      if (dead || !S) return;
+      if (mic.dataset.armed === '1') return;   // tu es en train de parler : on te laisse
+      // la fenêtre se referme sans réponse : c'est un silence, pas une écoute
+      const r = Dialog.advance(flow, '');
+      const next = Dialog.currentNode(flow);
+      if (r.verdict === 'bad') Sound.ui.bad();
+      if (next) sayNode(next); else finishDialog(r.verdict === 'good');
+    }, node.wait || 12000);
   };
 
   /** écoute pendant `node.wait` ms, puis juge */
@@ -1430,11 +1460,11 @@ function uiDialog(ch) {
     const judge = said => {
       if (done || dead) return;
       done = true;
-      clearTimeout(armed);
       stopListening();
       if (said) heard.textContent = '« ' + said + ' »';
       const r = Dialog.advance(flow, said || '');
       const next = Dialog.currentNode(flow);
+      mic.dataset.armed = '0';   // une écoute = un appui, jamais une boucle
       if (r.verdict === 'good') { Sound.ui.ok(); vibrate(30); }
       else if (r.verdict === 'bad') { Sound.ui.bad(); vibrate(40); }
       if (next) setTimeout(() => sayNode(next), 260);
@@ -1448,16 +1478,18 @@ function uiDialog(ch) {
       judge(good || alts.sort((x, y) => y.length - x.length)[0]);
     };
     rec.onerror = () => judge('');
+    mic.dataset.armed = '1';
     try { rec.start(); } catch (e) { judge(''); }
 
     // la fenêtre se referme : silence comptabilisé
-    armed = setTimeout(() => judge(''), node.wait || 4000);
+    armed = setTimeout(() => judge(''), node.wait || 7000);
   };
 
   const finishDialog = won => {
     if (dead) return;
     dead = true;
     stopListening();
+    mic.dataset.armed = '0';
     // la mémoire de la conversation
     try {
       const st = Store.get();

@@ -23,7 +23,7 @@ Dialog.setZingLevelSource(() => {
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.20.0';
+const VERSION = '1.20.1';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -623,10 +623,10 @@ function renderSettings() {
   const vn = Voice.voiceName();
   const clips = Voice.clipCount();
   $('#voice-info').textContent = vn
-    ? 'Voix : ' + vn + ' · ' + clips + ' phrases enregistrées'
+    ? 'Voix : ' + vn + ' \u00b7 ' + clips + ' phrases enregistr\u00e9es'
     : (clips
-        ? 'Voix du téléphone absente : les ' + clips + ' phrases enregistrées parlent à sa place.'
-        : 'Aucune voix sur cet appareil : les textes s\'affichent sans être lus.');
+        ? 'Aucune voix fran\u00e7aise sur ce t\u00e9l\u00e9phone : ' + clips + ' phrases enregistr\u00e9es parlent \u00e0 sa place, le reste s\'affiche sans \u00eatre lu. R\u00e9glages Android \u2192 Langues \u2192 Synth\u00e8se vocale.'
+        : 'Aucune voix sur cet appareil : les textes s\'affichent sans \u00eatre lus. Installe une synth\u00e8se vocale fran\u00e7aise dans les r\u00e9glages Android.');
 }
 
 function bindSettings() {
@@ -707,7 +707,12 @@ function bindSettings() {
   $('#s-parrot').onchange = e => { Store.get().settings.parrot = e.target.checked; Store.save(); };
   const updBtn = $('#s-update');
   if (updBtn) updBtn.onclick = () => checkUpdate(true);
-  $('#s-mic').onchange = e => { Store.get().settings.listenMic = e.target.checked; Store.save(); };
+  $('#s-mic').onchange = e => {
+    Store.get().settings.listenMic = e.target.checked; Store.save();
+    toast(e.target.checked
+      ? "Le micro s'ouvrira tout seul quand une réplique attend ta réponse."
+      : "Le micro ne s'ouvrira plus tout seul. Tu appuies dessus pour parler.", 3600);
+  };
   $('#s-keepawake').onchange = e => {
     Store.get().settings.keepAwake = e.target.checked; Store.save();
     if (e.target.checked) Notify.keepAwake(true); else Notify.keepAwake(false);
@@ -720,12 +725,33 @@ function bindSettings() {
 
   $('#s-test-voice').onclick = async () => {
     await Sound.unlock();
-    // extrait de la vraie voix, avec repli sur la phrase de démonstration
+    // on ne ment pas sur ce qui se passe : on annonce le canal utilisé
     Voice.silence();
-  if (Voice.sayClip(['n003'], { duck: false })) return;
+    if (Voice.sayClip(['n003'], { duck: false })) {
+      const nom = Voice.chosenName();
+      toast(nom
+        ? 'Clip de ta voix joué. Voix du téléphone choisie : ' + nom
+        : "Clip de ta voix joué. Aucune voix française installée sur ce téléphone : tout ce qui n'a pas de clip restera muet. Réglages → Langues → Synthèse vocale.",
+        7000);
+      return;
+    }
+    if (Voice.canSpeak()) {
+      toast('Ce clip est absent : je passe à la voix du téléphone.', 3200);
+    } else {
+      // pas de clips et pas de voix : on le dit, au lieu de ne rien faire
+      toast("Ce téléphone n'a aucune voix française installée. Réglages → Langues → Synthèse vocale → installer le français. En attendant, les 59 phrases enregistrées parlent à sa place et le reste s'affiche.", 9000);
+    }
     Voice.say('Moussa. Debout. C\'est moi qui commande le matin.', {
       voice: 'deep', settings: Store.get().settings, duck: false
     });
+    // la synthèse peut échouer sans le dire : on regarde, et on explique
+    setTimeout(() => {
+      const err = Voice.lastSynthError();
+      if (!err) return;
+      toast(err === 'not-allowed'
+        ? "Le navigateur refuse de parler avant que tu aies touché la page. Touche l'écran, puis reteste."
+        : "La synthèse du téléphone a échoué (" + err + "). Installe une voix française : Réglages → Langues → Synthèse vocale.", 8000);
+    }, 1600);
   };
   $('#s-test-gong').onclick = async () => { await Sound.unlock(); Sound.gong(); };
   $('#s-notify').onclick = async () => {

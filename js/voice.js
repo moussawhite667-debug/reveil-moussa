@@ -161,6 +161,9 @@ export function supported() { return !!synth; }
    que si elle disparaît.
    =========================================================== */
 let theVoice = null;
+let theVoiceName = '';
+let voicesChanged = false;
+export function chosenName() { return theVoiceName; }
 
 /** choisit la voix française définitive (une fois), la garde, la retourne */
 export function theVoiceNow() {
@@ -180,6 +183,7 @@ export function theVoiceNow() {
     if (s > score) { score = s; best = v; }
   });
   theVoice = best || fr[0];
+  theVoiceName = theVoice ? (theVoice.name + ' · ' + theVoice.lang) : '';
   return theVoice;
 }
 
@@ -201,6 +205,8 @@ export function loadVoices() {
   if (synth && synth.addEventListener) {
     try {
       synth.addEventListener('voiceschanged', () => {
+        if (voicesChanged) return;  // on ne se re-choisit pas une voix à chaque fois
+        voicesChanged = true;
         theVoice = null;            // la liste a changé : on re-choisit UNE fois
         theVoiceNow();
       });
@@ -309,6 +315,9 @@ export function say(text, o = {}) {
 }
 
 /* la voix du téléphone, dernier recours quand aucun clip ne couvre le texte */
+let lastError = '';
+export function lastSynthError() { return lastError; }
+
 function synthSay(text, o = {}) {
   if (!synth) { if (o.onEnd) setTimeout(o.onEnd, 900); return; }
 
@@ -338,7 +347,11 @@ function synthSay(text, o = {}) {
     flush();
   };
   u.onend = finish;
-  u.onerror = finish;
+  u.onerror = e => {
+    // on dit pourquoi, au lieu de rendre la main comme si tout allait bien
+    lastError = (e && e.error) || 'inconnu';
+    finish();
+  };
   try { synth.speak(u); } catch (e) { finish(); }
   // garde-fou : certains navigateurs n'appellent jamais onend
   setTimeout(finish, Math.min(16000, 1400 + String(text).length * 85));
