@@ -292,6 +292,29 @@
         <label class="sw"><input type="checkbox" id="s-strict"><i></i></label>
       </div>
 
+    <div class="card" id="myvoice-card">
+      <h2>Ta voix</h2>
+      <p class="small" style="margin-bottom:12px">Enregistre ta propre voix : elle peut devenir la <b>sonnerie du réveil</b>, ou te parler par-dessus les défis. Tout reste sur ce téléphone.</p>
+      <div class="mv-slots" id="mv-slots"></div>
+      <div class="row" style="gap:8px;margin-top:12px">
+        <button class="btn primary" id="mv-rec" style="flex:1">● Enregistrer</button>
+        <button class="btn small hidden" id="mv-stop">■ Arrêter</button>
+      </div>
+      <div class="mv-meter hidden" id="mv-meter"><i id="mv-meter-bar"></i></div>
+      <p class="tiny muted" id="mv-info" style="margin-top:10px"></p>
+      <div class="hidden" id="mv-preview-wrap" style="margin-top:10px">
+        <div class="row" style="gap:8px">
+          <button class="btn small" id="mv-listen" style="flex:1">▶ Écouter</button>
+          <button class="btn small" id="mv-keep" style="flex:1">Garder</button>
+          <button class="btn small danger" id="mv-again" style="flex:0 0 auto">Refaire</button>
+        </div>
+      </div>
+      <div class="setting" style="margin-top:14px;border-top:1px solid var(--line-soft);padding-top:14px">
+        <div class="txt"><b>Me faire parler par ma voix</b><span>Le réveil utilise tes enregistrements au lieu du système</span></div>
+        <label class="sw"><input type="checkbox" id="mv-use"><i></i></label>
+      </div>
+    </div>
+
     <div class="card">
       <h2>Ton serment</h2>
       <p class="small" style="margin-bottom:12px">La phrase que tu dois prononcer pour couper l'alarme. La tienne, pas la mienne.</p>

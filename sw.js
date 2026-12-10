@@ -4,7 +4,7 @@
    · gère les notifications et le bouton "J'arrive"
    · tient un réveil de secours (periodicSync / minuterie)
    =========================================================== */
-const VERSION = 'moussa-v1.18.0';
+const VERSION = 'moussa-v1.19.0';
 const CORE = `${VERSION}-core`;
 const RUNTIME = `${VERSION}-runtime`;
 

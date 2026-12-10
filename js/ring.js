@@ -11,6 +11,7 @@ import * as Brain from './brain.js';
 import * as Bird from './bird.js';
 import * as Dialog from './dialog.js';
 import * as Serment from './serment.js';
+import * as MyVoice from './myvoice.js';
 
 const $ = s => document.querySelector(s);
 
@@ -123,7 +124,14 @@ export async function start(alarm, cb, forced) {
   setClock(alarm.label);
   tickTimer = setInterval(() => { if (S) setClock(S.alarm.label); }, 5000);
 
-  Sound.gong();
+  // la sonnerie enregistrée par l'utilisateur passe avant tout le reste
+  if (st.settings && st.settings.useMyVoice) {
+    MyVoice.play('sonnerie', true).then(ok => {
+      if (!ok) Sound.gong();
+    });
+  } else {
+    Sound.gong();
+  }
   const intro = Ch.pick(Store.LINES.wake).replace('Moussa', name());
   // le cerveau explique sa décision : « je te connais maintenant, on monte d'un cran »
   const note = S && S.note;
@@ -1599,7 +1607,14 @@ function onSnooze() {
     Sound.startAlarm(S.alarm.sound || 'soft', {
       volume: Math.min(1, st.settings.volume + 0.1), gradual: false, vibrate: S.alarm.vibrate !== false
     });
+    // la sonnerie enregistrée par l'utilisateur passe avant tout le reste
+  if (st.settings && st.settings.useMyVoice) {
+    MyVoice.play('sonnerie', true).then(ok => {
+      if (!ok) Sound.gong();
+    });
+  } else {
     Sound.gong();
+  }
     const line = Ch.pick(Store.LINES.wake).replace('Moussa', name());
     el.q.textContent = line;
     el.zone.innerHTML = '';
@@ -1661,6 +1676,7 @@ function finish() {
 }
 
 function end(completed) {
+  try { MyVoice.stop(); } catch (e) {}
   stopCountdown();
   Sound.stopAlarm(); Sound.ticks(false); Voice.stop(); clearMotion();
   clearTimeout(snoozeTimer);

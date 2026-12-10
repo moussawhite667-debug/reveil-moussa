@@ -13,6 +13,7 @@ import * as Notify from './notify.js';
 import * as Ring from './ring.js';
 import * as Dialog from './dialog.js';
 import * as Serment from './serment.js';
+import * as MyVoice from './myvoice.js';
 
 // le dialogue lit le niveau de vannes choisi dans les réglages
 Dialog.setZingLevelSource(() => {
@@ -22,7 +23,7 @@ Dialog.setZingLevelSource(() => {
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.18.0';
+const VERSION = '1.19.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -715,6 +716,8 @@ function bindSettings() {
     Store.get().settings.strictMode = e.target.checked; Store.save();
     if (e.target.checked) toast('Mode strict : plus aucun report possible.');
   };
+  bindMyVoice();
+
   $('#s-test-voice').onclick = async () => {
     await Sound.unlock();
     // extrait de la vraie voix, avec repli sur la phrase de démonstration
@@ -1231,6 +1234,153 @@ document.addEventListener('keydown', e => {
 });
 
 /* API exposée pour les tests et le dépannage */
+/* ===========================================================
+   TA VOIX — enregistrer, écouter, garder, utiliser
+   =========================================================== */
+const MV_SLOTS = [
+  { key: 'sonnerie', label: 'Ma sonnerie', note: 'ce que tu entends quand le réveil sonne' },
+  { key: 'replique', label: 'Ma réplique', note: 'ta voix qui te parle au réveil' },
+  { key: 'vannes', label: 'Mes vannes', note: 'une vanne dite par toi, à la place de l\'alarme' }
+];
+
+let mvCtrl = null;
+let mvRaf = null;
+let mvPending = null;
+let mvCurrent = 'sonnerie';
+
+function bindMyVoice() {
+  const box = $('#mv-slots');
+  if (!box) return;
+
+  const renderSlots = async () => {
+    const ks = await MyVoice.keys();
+    box.innerHTML = MV_SLOTS.map(sl => {
+      const has = ks.includes(sl.key);
+      return '<div class="mv-slot" data-k="' + sl.key + '">' +
+        '<div class="txt"><b>' + sl.label + '</b><span>' + sl.note + '</span></div>' +
+        '<span class="state ' + (has ? 'ok' : '') + '">' + (has ? 'enregistrée' : '—') + '</span>' +
+        (has ? '<button class="btn small" data-play="' + sl.key + '">▶</button>' +
+               '<button class="btn small danger" data-del="' + sl.key + '">✕</button>'
+             : '<button class="btn small" data-rec="' + sl.key + '">●</button>') +
+        '</div>';
+    }).join('');
+
+    box.querySelectorAll('[data-play]').forEach(b => b.onclick = async () => {
+      await MyVoice.play(b.dataset.play, false);
+      toast('Lecture de « ' + b.dataset.play + ' ».', 1500);
+    });
+    box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      await MyVoice.remove(b.dataset.del);
+      renderSlots();
+      toast('Enregistrement supprimé.');
+    });
+    box.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => startRec(b.dataset.rec));
+
+    const useBox = $('#mv-use');
+    if (useBox) useBox.checked = st().settings.useMyVoice === true;
+    const info = $('#mv-info');
+    if (info) {
+      info.textContent = !MyVoice.supported()
+        ? 'Ce navigateur ne permet pas l\'enregistrement. Sur Android, ouvre l\'application (pas le navigateur).'
+        : (ks.length
+          ? 'Enregistré sur ce téléphone. Rien n\'est envoyé nulle part.'
+          : 'Appuie sur ● pour enregistrer. Autorise le micro quand Android le demande.');
+    }
+  };
+
+  const st = () => Store.get();
+
+  const startRec = async key => {
+    mvCurrent = key;
+    try {
+      mvCtrl = await MyVoice.start();
+    } catch (e) {
+      toast('Micro refusé ou indisponible : ' + (e && e.message ? e.message : 'inconnu'), 4000);
+      return;
+    }
+    if (mvRaf) cancelAnimationFrame(mvRaf);
+    const bar = $('#mv-meter-bar'), meter = $('#mv-meter');
+    if (meter) meter.classList.remove('hidden');
+    const tick = () => {
+      if (!mvCtrl) return;
+      const v = mvCtrl.level();
+      if (bar) bar.style.width = Math.round(v * 100) + '%';
+      mvRaf = requestAnimationFrame(tick);
+    };
+    tick();
+    const rec = $('#mv-rec'), stop = $('#mv-stop');
+    if (rec) rec.classList.add('hidden');
+    if (stop) stop.classList.remove('hidden');
+    const info = $('#mv-info');
+    if (info) info.textContent = 'Enregistrement… parle normalement, puis appuie sur ■ Arrêter.';
+    // 20 s maximum : au-delà, ce n'est plus une sonnerie
+    setTimeout(() => { if (mvCtrl) stopRec(); }, 20000);
+  };
+
+  const stopRec = async () => {
+    if (!mvCtrl) return;
+    const c = mvCtrl; mvCtrl = null;
+    if (mvRaf) cancelAnimationFrame(mvRaf);
+    const taken = await c.stop();
+    const meter = $('#mv-meter'), rec = $('#mv-rec'), stop = $('#mv-stop');
+    if (meter) meter.classList.add('hidden');
+    if (rec) rec.classList.remove('hidden');
+    if (stop) stop.classList.add('hidden');
+    if (!taken.blob || taken.blob.size < 1200 || taken.ms < 600) {
+      toast('Trop court : recommence et parle au moins une seconde.', 3500);
+      return;
+    }
+    mvPending = taken;
+    const wrap = $('#mv-preview-wrap');
+    if (wrap) wrap.classList.remove('hidden');
+    const info = $('#mv-info');
+    if (info) info.textContent = 'Prise de ' + MyVoice.secs(taken.ms) + '. Écoute, puis garde ou refais.';
+    // écoute immédiate
+    const o = await MyVoice.get('__preview');
+    const url = URL.createObjectURL(taken.blob);
+    const a = new Audio(url);
+    a.play().catch(() => {});
+    void o;
+  };
+
+  const r = $('#mv-rec'), s2 = $('#mv-stop');
+  if (r) r.onclick = () => startRec('sonnerie');
+  if (s2) s2.onclick = () => stopRec();
+
+  const keep = $('#mv-keep');
+  if (keep) keep.onclick = async () => {
+    if (!mvPending) return;
+    await MyVoice.save(mvCurrent, mvPending.blob);
+    // on note aussi la durée, pour l'affichage
+    const box2 = $('#mv-preview-wrap');
+    if (box2) box2.classList.add('hidden');
+    mvPending = null;
+    await renderSlots();
+    toast('Gardé : « ' + mvCurrent + ' ». Tu l\'entendras au réveil.', 3200);
+  };
+  const again = $('#mv-again');
+  if (again) again.onclick = () => {
+    mvPending = null;
+    const box2 = $('#mv-preview-wrap');
+    if (box2) box2.classList.add('hidden');
+    startRec(mvCurrent);
+  };
+  const listen = $('#mv-listen');
+  if (listen) listen.onclick = () => {
+    if (!mvPending) return;
+    const url = URL.createObjectURL(mvPending.blob);
+    const a = new Audio(url);
+    a.play().catch(() => {});
+  };
+  const useBox = $('#mv-use');
+  if (useBox) useBox.onchange = e => {
+    st().settings.useMyVoice = e.target.checked; Store.save();
+    toast(e.target.checked ? 'Ta voix sera utilisée au réveil.' : 'Retour à la voix du réveil.');
+  };
+
+  renderSlots();
+}
+
 window.MOUSSA = {
   native: isNative, syncNative, isNative,
   render: () => { try { renderAll(); updateBanners(); } catch (e) { console.error(e); } },
