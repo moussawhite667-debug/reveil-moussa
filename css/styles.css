@@ -801,3 +801,8 @@ footer.legal{margin:24px 0 0;text-align:center;font-size:11px;color:var(--dim-2)
 .mv-slot button{flex:none}
 .mv-meter{height:8px;border-radius:99px;background:var(--panel-3);overflow:hidden;margin-top:12px}
 .mv-meter i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#2fd48a,#ffd166,#ff2e54);transition:width .08s linear}
+
+/* --- consigne de preuve photo --- */
+.proofconsigne{margin:10px 0 12px;padding:12px 14px;border-radius:14px;background:#ffd1661a;border:1px solid #ffd1664d}
+.proofconsigne b{display:block;font-size:14px;font-weight:800;color:#ffd166;line-height:1.35}
+.proofconsigne span{display:block;font-size:11.5px;color:var(--dim);margin-top:5px;line-height:1.4}

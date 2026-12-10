@@ -23,7 +23,7 @@ Dialog.setZingLevelSource(() => {
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.19.0';
+const VERSION = '1.20.0';
 
 let deferredInstall = null;
 let tickHandle = null;

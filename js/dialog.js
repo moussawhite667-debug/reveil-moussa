@@ -537,83 +537,215 @@ export function zingerLine(level, name) {
   return zingerBag.nextFor(level || 'vache', name);
 }
 
-/* ------------------------------------------------------------------
-   LE SÉLECTEUR
-   ------------------------------------------------------------------
-   L'algorithme tire le type de conversation (langue, crush, anges, DM)
-   en tenant compte de la difficulté et du hasard maîtrisé : pas deux
-   conversations du même genre d'affilée.
-   ------------------------------------------------------------------ */
-let lastKind = null;
 
-export function pickDialog(diff = 2) {
-  const kinds = ['langue', 'langue', 'crush', 'anges', 'dm', 'vanne'];
-  let kind = kinds[Math.floor(Math.random() * kinds.length)];
-  if (kind === lastKind) kind = kinds[(kinds.indexOf(kind) + 1) % kinds.length];
-  lastKind = kind;
-  if (kind === 'crush') return crushDialog(diff);
-  if (kind === 'anges') return angelsDialog(diff);
-  if (kind === 'dm') return dmDialog(diff);
-  if (kind === 'vanne') return vanneDialog(diff);
-  return languageDialog(diff);
-}
 
-/** la vanne à répéter : la personne doit répéter l'insulte, sinon elle reste au lit */
+
+/* ---------- LA VANNE À RÉPÉTER (tirée du sac) ---------- */
+let chosenLevel = null;
+export function setZingLevelSource(fn) { chosenLevel = typeof fn === 'function' ? fn : null; }
+
 export function vanneDialog(diff = 2) {
   const d = Math.max(1, Math.min(5, diff));
   const lvl = (chosenLevel && chosenLevel()) || 'vache';
   const first = zingerBag.nextFor(lvl, '');
   const second = zingerBag.next(lvl);
-  // le mot-clé : le plus long mot de la vanne, c'est lui qu'on fait répéter
   const words = String(first).replace(/[^a-zA-Zà-ÿ' ]/g, ' ').split(/\s+/)
     .filter(w => w.length >= 5).sort((a, b) => b.length - a.length);
   const key = (words[0] || 'debout').toLowerCase();
-
   const nodes = {
-    open: {
-      say: first,
-      mood: 'moqueuse',
-      expect: key,
-      accept: [key],
-      wait: Math.max(3200, 6200 - d * 520),
-      good: 'again',
-      bad: 'repeat',
-      silence: 'repeat'
-    },
-    repeat: {
-      say: 'Non. Répète après moi, lentement : « ' + key + ' ».',
-      mood: 'pressée',
-      expect: key,
-      accept: [key],
-      wait: Math.max(3000, 5800 - d * 500),
-      good: 'again',
-      bad: 'close',
-      silence: 'close'
-    },
-    again: {
-      say: second,
-      mood: 'moqueuse',
-      auto: true,
-      next: 'close'
-    },
-    close: {
-      say: pick([
-        'Voilà. Tu répètes mes insultes. C\'est beau, le matin.',
-        'Bien. Tu sais encore parler. Debout.',
-        'C\'est bon. Je te lâche. Pour aujourd\'hui.'
-      ]),
-      mood: 'moqueuse',
-      auto: true,
-      end: true
-    }
+    open: { say: first, mood: 'moqueuse', expect: key, accept: [key],
+      wait: Math.max(3200, 6200 - d * 520), good: 'again', bad: 'repeat', silence: 'repeat' },
+    repeat: { say: 'Non. Répète après moi, lentement : « ' + key + ' ».', mood: 'pressée',
+      expect: key, accept: [key], wait: Math.max(3000, 5800 - d * 500),
+      good: 'again', bad: 'close', silence: 'close' },
+    again: { say: second, mood: 'moqueuse', auto: true, next: 'close' },
+    close: { say: pick(['Voilà. Tu répètes mes insultes. C\'est beau, le matin.',
+      'Bien. Tu sais encore parler. Debout.', 'C\'est bon. Je te lâche. Pour aujourd\'hui.']),
+      mood: 'moqueuse', auto: true, end: true }
   };
-  return {
-    type: 'dialog', category: 'dialog', kind: 'vanne',
+  return { type: 'dialog', category: 'dialog', kind: 'vanne',
     q: 'Répète le mot à voix haute', answer: key, gap: 1100,
-    mood: 'moqueuse', need: 1, dialog: { nodes, start: 'open' }
-  };
+    mood: 'moqueuse', need: 1, dialog: { nodes, start: 'open' } };
 }
 
-/** le niveau de vannes vient des réglages : on le branche ici, une fois */
-let chosenLevel = null;
-export function setZingLevelSource(fn) { chosenLevel = typeof fn === 'function' ? fn : null; }
+/* ==================================================================
+   LA LOGIQUE DES VIDÉOS
+   ------------------------------------------------------------------
+   Dix vidéos du profil ont été dépouillées. On y retrouve toujours
+   les mêmes cinq temps, quel que soit le prétexte :
+
+     1. l'alarme ANNONCE un truc absurde, sans bonjour
+     2. elle COUPE la parole (« ta gueule, je m'en fous »)
+     3. elle PRESSE (« vite vite vite »)
+     4. elle SE MOQUE de la réponse, juste ou fausse (« patate »)
+     5. elle RACROCHE au nez (« ciao », « Zubi », « on s'attrape demain »)
+
+   Et cinq prétextes reviennent : la langue, l'énigme, l'animal,
+   l'aveu (action ou vérité, body count, argent), et le réveil qui
+   se prend pour quelqu'un (bébé, père Noël, ta mère).
+
+   Tout est ici, en graphes. Aucun modèle de langue n'est appelé.
+   ================================================================== */
+
+const CUT = ['Ta gueule, je m\'en fous.', 'Je m\'en fous, réponds.', 'On ne discute pas.'];
+const PRESS = ['Vite vite vite.', 'Plus vite que ça.', 'Trois secondes. Deux.'];
+const MOCK = ['Patate.', 'Faux, la patate.', 'Ha ha. Nul.'];
+const BYE = ['Allez, je te coupe l\'alarme. Ciao.', 'Je coupe. Zubi.', 'On s\'attrape demain. Ciao.'];
+
+/* ---------- 1. LA DEVINETTE QUI N\'A AUCUN SENS (Père Noël) ---------- */
+export function noelDialog(diff = 2) {
+  const d = Math.max(1, Math.min(5, diff));
+  const q = pick([
+    'C\'est quoi le vrai prénom du Père Noël ? Vite, dis-le.',
+    'Combien de rennes il a, le Père Noël, pour son traîneau ?',
+    'Et sa femme, elle s\'appelle comment ? Réponds.'
+  ]);
+  const nodes = {
+    open: { say: q, mood: 'pressée', expect: '__any__',
+      wait: Math.max(4000, 7000 - d * 600), good: 'trap', bad: 'trap', silence: 'push' },
+    push: { say: pick(CUT) + ' Réponds, je compte.', mood: 'pressée', expect: '__any__',
+      wait: Math.max(3200, 6000 - d * 550), good: 'trap', bad: 'trap', silence: 'trap' },
+    trap: { say: pick([
+      'Ha ha. Donc le père, c\'est son nom de famille, et la mère c\'est Noël mère ?',
+      'Ha ha. Rodolphe il tire le traîneau tout seul ? Le pauvre, il est en burnout.',
+      'Ha ha. C\'est faux, mais j\'adore te voir chercher.'
+    ]), mood: 'moqueuse', auto: true, next: 'reveal' },
+    reveal: { say: pick(['C\'était évident. Bon. T\'es réveillé, je coupe.', 'Voilà. Tu es réveillé, et toujours aussi nul.']),
+      mood: 'moqueuse', auto: true, next: 'close' },
+    close: { say: pick(BYE), mood: 'moqueuse', auto: true, end: true }
+  };
+  return { type: 'dialog', category: 'dialog', kind: 'noel',
+    q: 'Réponds n\'importe quoi, mais réponds', answer: '', gap: 1100,
+    mood: 'pressée', need: 1, dialog: { nodes, start: 'open' } };
+}
+
+/* ---------- 2. L\'ANIMAL (fais-moi la vache) ---------- */
+export function animalDialog(diff = 2) {
+  const d = Math.max(1, Math.min(5, diff));
+  const animals = [
+    { n: 'la vache', ok: ['meuh', 'meu', 'mheu'], rate: 'la vache ça fait coin coin ? Patate.' },
+    { n: 'l\'âne', ok: ['hi han', 'hihan', 'i a', 'hia'], rate: 'l\'âne ça fait mieux que ça. Patate.' },
+    { n: 'le coq', ok: ['cocorico', 'coco rico'], rate: 'Le coq, pas la poule. Patate.' },
+    { n: 'le loup', ok: ['hou', 'aou', 'houuu'], rate: 'Un loup, pas un chihuahua. Patate.' }
+  ];
+  const A = pick(animals);
+  const nodes = {
+    open: { say: 'Ton défi pour couper l\'alarme : fais-moi ' + A.n + '. Maintenant.', mood: 'pressée',
+      expect: A.ok[0], accept: A.ok, wait: Math.max(3500, 6500 - d * 550),
+      good: 'mock2', bad: 'better', silence: 'better' },
+    better: { say: A.rate + ' Recommence, et mets-y du cœur.', mood: 'moqueuse',
+      expect: A.ok[0], accept: A.ok, wait: Math.max(3200, 6000 - d * 500),
+      good: 'mock2', bad: 'close', silence: 'close' },
+    mock2: { say: pick([
+      'Ha ha. On dirait un animal blessé. Ça suffit, t\'es réveillé.',
+      'Ha ha. Bravo. Tu fais mieux l\'animal que l\'humain.'
+    ]), mood: 'moqueuse', auto: true, next: 'close' },
+    close: { say: pick(BYE), mood: 'moqueuse', auto: true, end: true }
+  };
+  return { type: 'dialog', category: 'dialog', kind: 'animal',
+    q: 'Fais le bruit de l\'animal, à voix haute', answer: A.ok[0], gap: 1000,
+    mood: 'pressée', need: 1, dialog: { nodes, start: 'open' } };
+}
+
+/* ---------- 3. L\'AVEU (action ou vérité, body count, argent) ---------- */
+export function aveuDialog(diff = 2) {
+  const d = Math.max(1, Math.min(5, diff));
+  const asks = [
+    { q: 'Action ou vérité. Choisis. Vite.', expect: '__any__' },
+    { q: 'C\'est quoi ton body count ?', expect: '__any__' },
+    { q: 'T\'arrives à faire de l\'argent dans GTA, toi ?', expect: '__any__' },
+    { q: 'T\'es à découvert, hein ? La Kardashian du Lidl.', expect: '__any__' }
+  ];
+  const ask = pick(asks);
+  const after = pick([
+    'Ha ha. Ça se dit pas, ça, à six heures du matin.',
+    'Millionnaire à six heures, fauché à huit. La belle vie.',
+    'Ha ha. Et sur ton vrai compte, ça donne quoi ?',
+    'Je note. Je dirai rien. Peut-être.'
+  ]);
+  const nodes = {
+    open: { say: ask.q, mood: 'pressée', expect: ask.expect,
+      wait: Math.max(3800, 6800 - d * 580), good: 'trap', bad: 'insist', silence: 'insist' },
+    insist: { say: pick(CUT) + ' Sinon je ne coupe rien.', mood: 'pressée', expect: '__any__',
+      wait: Math.max(3400, 6200 - d * 540), good: 'trap', bad: 'trap', silence: 'trap' },
+    trap: { say: after, mood: 'moqueuse', auto: true, next: 'close' },
+    close: { say: pick(BYE), mood: 'moqueuse', auto: true, end: true }
+  };
+  return { type: 'dialog', category: 'dialog', kind: 'aveu',
+    q: 'Réponds à voix haute, même mal', answer: '', gap: 1000,
+    mood: 'pressée', need: 1, dialog: { nodes, start: 'open' } };
+}
+
+/* ---------- 4. LE RÉVEIL QUI SE PREND POUR QUELQU\'UN (bébé) ---------- */
+export function bebeDialog(diff = 2) {
+  const d = Math.max(1, Math.min(5, diff));
+  const nodes = {
+    open: { say: 'Bébé. Réveille-toi. T\'es trop belle quand tu dors.', mood: 'patiente',
+      auto: true, next: 'calin' },
+    calin: { say: 'Fais-moi un câlin, bébé. S\'il te plaît.', mood: 'patiente',
+      expect: '__yes__', wait: Math.max(3500, 6200 - d * 520),
+      good: 'bisou', bad: 'reveal', silence: 'reveal' },
+    bisou: { say: 'Et un bisou ? Allez. Un bisou.', mood: 'patiente',
+      expect: '__yes__', wait: Math.max(3200, 5800 - d * 500),
+      good: 'reveal', bad: 'teeth', silence: 'teeth' },
+    teeth: { say: 'Va te brosser les dents, s\'il te plaît.', mood: 'moqueuse', auto: true, next: 'reveal' },
+    reveal: { say: 'Ha ! Mais t\'allais vraiment me faire un bisou ? Tu pues de la bouche en plus.', mood: 'moqueuse',
+      auto: true, next: 'close' },
+    close: { say: 'C\'est ton réveil. Allez. Debout. Ciao.', mood: 'moqueuse', auto: true, end: true }
+  };
+  return { type: 'dialog', category: 'dialog', kind: 'bebe',
+    q: 'Réponds « oui » à voix haute', answer: 'oui', gap: 1100,
+    mood: 'patiente', need: 1, dialog: { nodes, start: 'open' } };
+}
+
+/* ---------- 5. L\'ÉNIGME (qui n\'a qu\'une bonne réponse) ---------- */
+export function enigmeDialog(diff = 2) {
+  const d = Math.max(1, Math.min(5, diff));
+  const riddles = [
+    { q: 'Dans une course, tu doubles le deuxième. T\'es à quelle place ?',
+      ok: ['deuxieme', '2', 'seconde', 'deux'], bad: 'Non. Tu prends sa place : deuxième. Patate.' },
+    { q: 'C\'est quoi le plus lourd : un kilo de plumes ou un kilo de tacos ?',
+      ok: ['pareil', 'la meme chose', 'identique', 'meme poids'], bad: 'Un kilo, c\'est un kilo. Patate.' },
+    { q: 'Combien de mois ont 28 jours ?',
+      ok: ['tous', '12', 'douze'], bad: 'Tous les mois ont au moins 28 jours. Patate.' }
+  ];
+  const R = pick(riddles);
+  const nodes = {
+    open: { say: 'Énigme du matin. ' + R.q, mood: 'pressée', expect: R.ok[0], accept: R.ok,
+      wait: Math.max(4200, 7600 - d * 620), good: 'bravo', bad: 'wrong', silence: 'wrong' },
+    wrong: { say: R.bad + ' Réfléchis, sinon je ne coupe pas.', mood: 'moqueuse',
+      expect: R.ok[0], accept: R.ok, wait: Math.max(3600, 6600 - d * 560),
+      good: 'bravo', bad: 'close', silence: 'close' },
+    bravo: { say: pick(['Bravo. La patate est réveillée.', 'Bien. Tu sais encore penser. Bravo.']),
+      mood: 'moqueuse', auto: true, next: 'close' },
+    close: { say: pick(BYE), mood: 'moqueuse', auto: true, end: true }
+  };
+  return { type: 'dialog', category: 'dialog', kind: 'enigme',
+    q: 'Réponds à l\'énigme, à voix haute', answer: R.ok[0], gap: 1100,
+    mood: 'pressée', need: 1, dialog: { nodes, start: 'open' } };
+}
+
+/* ------------------------------------------------------------------
+   LE SÉLECTEUR — il tourne, il ne répète pas deux fois le même genre
+   ------------------------------------------------------------------ */
+let lastKind = null;
+
+export function pickDialog(diff = 2) {
+  const kinds = ['langue', 'langue', 'crush', 'anges', 'dm', 'vanne',
+    'noel', 'animal', 'aveu', 'bebe', 'enigme'];
+  let kind = kinds[Math.floor(Math.random() * kinds.length)];
+  if (kind === lastKind) kind = kinds[(kinds.indexOf(kind) + 1) % kinds.length];
+  lastKind = kind;
+  switch (kind) {
+    case 'crush': return crushDialog(diff);
+    case 'anges': return angelsDialog(diff);
+    case 'dm': return dmDialog(diff);
+    case 'vanne': return vanneDialog(diff);
+    case 'noel': return noelDialog(diff);
+    case 'animal': return animalDialog(diff);
+    case 'aveu': return aveuDialog(diff);
+    case 'bebe': return bebeDialog(diff);
+    case 'enigme': return enigmeDialog(diff);
+    default: return languageDialog(diff);
+  }
+}

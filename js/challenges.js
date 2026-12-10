@@ -55,6 +55,7 @@ export const CATEGORIES = {
 
 import * as Dialog from './dialog.js';
 import * as Serment from './serment.js';
+import * as Taches from './taches.js';
 
 /* ===========================================================
    QUESTIONS — 3 niveaux

@@ -27,7 +27,10 @@ export const NEEDS_PROOF = [
   'Regarder par la fenêtre et décrire le temps',
   'Mettre mes habits de la journée',
   'Marcher 20 pas dans la pièce',
-  'Boire de l\'eau et me regarder dans le miroir'
+  'Boire de l\'eau et me regarder dans le miroir',
+  'Éteindre toutes les lumières inutiles',
+  'Me lever',
+  'Faire mon lit'
 ];
 
 /** toutes les tâches, pour l'écran de réglages */

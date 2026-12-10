@@ -12,6 +12,7 @@ import * as Bird from './bird.js';
 import * as Dialog from './dialog.js';
 import * as Serment from './serment.js';
 import * as MyVoice from './myvoice.js';
+import * as Taches from './taches.js';
 
 const $ = s => document.querySelector(s);
 
@@ -1527,6 +1528,10 @@ function uiShake(ch) {
 function uiTask(ch) {
   if (ch.proof) { uiTaskProof(ch); return; }
 
+  // une tâche que le capteur peut confirmer : on ne se contente pas d'une case
+  const sensor = Taches.sansPhoto(ch.q);
+  if (sensor) { uiTaskSensor(ch, sensor); return; }
+
   el.zone.innerHTML =
     '<div class="taskrow" id="ring-task"><div class="cb">✓</div><span>' + escapeHtml(ch.q) + '</span></div>' +
     '<p class="small muted center" style="margin:8px 0 12px">Coche quand c\'est vraiment fait.</p>' +
@@ -1541,33 +1546,94 @@ function uiTask(ch) {
   ok.onclick = () => good();
 }
 
-/* tâche avec preuve photo : la case ne suffit plus */
-function uiTaskProof(ch) {
-  let shot = null;
+/* tâche confirmée par le capteur de mouvement : il faut vraiment bouger */
+function uiTaskSensor(ch, sensor) {
   el.zone.innerHTML =
-    '<div class="taskrow"><div class="cb">📷</div><span>' + escapeHtml(ch.q) + '</span></div>' +
-    '<p class="small muted center" style="margin:8px 0 12px">Prends la photo une fois la tâche faite. Elle reste sur ton téléphone.</p>' +
-    '<div id="proof-slot" class="proofslot"></div>' +
-    '<button class="btn primary" id="proof-cam">Prendre la photo</button>' +
+    '<div class="taskrow"><div class="cb">📳</div><span>' + escapeHtml(ch.q) + '</span></div>' +
+    '<p class="small center" style="margin:10px 0 4px;color:#ffd166;font-weight:800">' + escapeHtml(sensor.ask) + '</p>' +
+    '<div class="serment-bar" style="margin:14px 6px"><i id="mv-progress" style="width:0"></i></div>' +
+    '<p class="small muted center" id="mv-sensor" style="min-height:18px">En attente du mouvement…</p>' +
     '<button class="btn primary" id="ring-ok" disabled style="opacity:.45;margin-top:8px">Continuer</button>';
 
-  const ok = $('#ring-ok');
-  $('#proof-cam').onclick = async () => {
-    Sound.ui.tap();
-    try {
-      shot = await Proof.capture();
-      $('#proof-slot').innerHTML = Proof.thumbHTML(shot);
+  const track = Taches.suiviMouvement();
+  const ok = $('#ring-ok'), bar = $('#mv-progress'), info = $('#mv-sensor');
+  let done = false;
+  const tick = setInterval(() => {
+    const v = Math.min(1, track.max / 14);
+    if (bar) bar.style.width = Math.round(v * 100) + '%';
+    if (info) info.textContent = track.moved ? 'Ça bouge. Continue.' : 'En attente du mouvement…';
+    if (track.moved && !done) {
+      done = true;
+      clearInterval(tick);
+      track.stop();
       ok.disabled = false;
       ok.style.opacity = '1';
+      if (info) info.textContent = 'Bien. Le capteur confirme.';
+      if (bar) bar.style.width = '100%';
       Sound.ui.ok();
-      Voice.sayClip(['n018'], { duck: false });   // « Bien. »
+    }
+  }, 220);
+
+  ok.onclick = () => { clearInterval(tick); track.stop(); good(); };
+}
+
+/* tâche avec preuve photo : la case ne suffit plus, et la photo est vérifiée */
+function uiTaskProof(ch) {
+  const preuve = Taches.preuvePour(ch.q);
+  const ask = preuve ? preuve.ask : 'Prends la photo une fois la tâche faite. Elle reste sur ton téléphone.';
+  const hint = preuve ? preuve.hint : '';
+
+  el.zone.innerHTML =
+    '<div class="taskrow"><div class="cb">📷</div><span>' + escapeHtml(ch.q) + '</span></div>' +
+    '<div class="proofconsigne"><b>' + escapeHtml(ask) + '</b>' +
+      (hint ? '<span>' + escapeHtml(hint) + '</span>' : '') + '</div>' +
+    '<div id="proof-slot" class="proofslot"></div>' +
+    '<p class="small center" id="proof-verdict" style="min-height:18px;margin:6px 0"></p>' +
+    '<button class="btn primary" id="proof-cam">📷 Prendre la photo</button>' +
+    '<button class="btn primary" id="ring-ok" disabled style="opacity:.45;margin-top:8px">Continuer</button>';
+
+  const ok = $('#ring-ok'), verdict = $('#proof-verdict'), cam = $('#proof-cam');
+  // on mesure le mouvement ET l'orientation pendant que la tâche se fait
+  const track = Taches.suiviMouvement();
+  let tentatives = 0;
+
+  cam.onclick = async () => {
+    Sound.ui.tap();
+    tentatives++;
+    try {
+      const ori = await Taches.orientation();
+      const shot = await Proof.capture();
+      $('#proof-slot').innerHTML = Proof.thumbHTML(shot);
+      verdict.textContent = 'Vérification…';
+      const a = await Taches.analyse(shot);
+      const v = Taches.verdict(preuve, a, { moved: track.moved, upright: ori.upright });
+      if (v.ok) {
+        verdict.textContent = 'Preuve acceptée.';
+        verdict.style.color = '#7ff0bd';
+        ok.disabled = false;
+        ok.style.opacity = '1';
+        cam.textContent = '📷 Refaire la photo';
+        Sound.ui.ok();
+        Voice.sayClip(['n018'], { duck: false });   // « Bien. »
+      } else {
+        const dernier = tentatives >= 3;
+        verdict.textContent = v.why + (dernier ? ' Je débloque, mais tu triches.' : ' Refaire la photo.');
+        verdict.style.color = '#ff9b8a';
+        // refusée : on ne débloque pas. Sauf à la 3e, pour ne pas enfermer
+        // quelqu'un dont la caméra est cassée — il faut alors cocher à la main.
+        ok.disabled = !dernier;
+        ok.style.opacity = dernier ? '1' : '.45';
+        Sound.ui.bad();
+        // l'alarme le dit à voix haute : ce n'est pas qu'un texte
+        try { el.hint.textContent = v.why; } catch (e) {}
+      }
     } catch (e) {
       if (String(e.message) === 'annulé') return;
-      $('#proof-slot').innerHTML =
-        '<p class="small center" style="color:#ff9b8a;margin:6px 0">' + escapeHtml(e.message) + '</p>';
+      verdict.textContent = e.message;
+      verdict.style.color = '#ff9b8a';
     }
   };
-  ok.onclick = () => good();
+  ok.onclick = () => { track.stop(); good(); };
 }
 
 /* ===========================================================
