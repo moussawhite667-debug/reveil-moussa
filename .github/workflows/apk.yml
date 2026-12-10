@@ -40,8 +40,11 @@ jobs:
           "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
-      - name: Synchroniser la PWA dans les assets
-        run: python3 tools/sync_android.py
+      - name: Installer esbuild (page autonome)
+        run: npm i -D esbuild@0.23.1 --silent
+
+      - name: Construire la page embarquée (zéro module)
+        run: python3 tools/build_android_www.py
 
       - name: Mettre en place Gradle
         uses: gradle/actions/setup-gradle@v3

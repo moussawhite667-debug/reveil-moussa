@@ -27,7 +27,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(web);
         WebViewSetup.apply(web, this);
 
-        web.loadUrl("file:///android_asset/www/index.html?native=1");
+        AssetPage.load(web, this, "index.html", "native=1");
 
         // on (re)programme les réveils à chaque ouverture
         AlarmScheduler.scheduleAll(this);

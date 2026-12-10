@@ -34,6 +34,15 @@ public class WebViewSetup {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         }
 
+        // filet de sécurité : si une page est un jour ouverte en file://,
+        // les modules JavaScript et le stockage local doivent quand même passer
+        try {
+            s.setAllowFileAccessFromFileURLs(true);
+            s.setAllowUniversalAccessFromFileURLs(true);
+            s.setDomStorageEnabled(true);
+            s.setDatabaseEnabled(true);
+        } catch (Exception ignored) { }
+
         // autorise le micro pour les défis « dis-le à voix haute »
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -48,10 +57,40 @@ public class WebViewSetup {
             }
         });
 
+        // Les fichiers de la page (page unique) sont servis depuis les assets :
+        // les clips de voix et les sons natifs restent des fichiers, pas des modules.
         web.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(
+                    WebView view, android.webkit.WebResourceRequest req) {
+                try {
+                    String url = req.getUrl().toString();
+                    if (url.startsWith(AssetPage.ORIGIN)) {
+                        String path = url.substring(AssetPage.ORIGIN.length());
+                        int q = path.indexOf('?');
+                        if (q >= 0) path = path.substring(0, q);
+                        if (path.isEmpty()) path = "index.html";
+                        java.io.InputStream in;
+                        try {
+                            in = activity.getAssets().open("www/" + path);
+                        } catch (Exception missing) {
+                            return null;   // laisse le WebView gérer (404)
+                        }
+                        String mime = "application/octet-stream";
+                        if (path.endsWith(".mp3")) mime = "audio/mpeg";
+                        else if (path.endsWith(".wav")) mime = "audio/wav";
+                        else if (path.endsWith(".json")) mime = "application/json";
+                        else if (path.endsWith(".html")) mime = "text/html";
+                        return new android.webkit.WebResourceResponse(mime, "UTF-8", in);
+                    }
+                } catch (Exception ignored) { }
+                return null;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 if (url.startsWith("file://")) return false;
+                if (url.startsWith(AssetPage.ORIGIN)) return false;
                 try {
                     activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
                 } catch (Exception ignored) { }

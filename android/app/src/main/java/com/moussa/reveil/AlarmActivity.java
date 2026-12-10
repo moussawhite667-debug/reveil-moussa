@@ -40,8 +40,8 @@ public class AlarmActivity extends AppCompatActivity {
         web = new WebView(this);
         setContentView(web);
         WebViewSetup.apply(web, this);
-        web.loadUrl("file:///android_asset/www/index.html?ring=1&label=" +
-                android.net.Uri.encode(label == null ? "Réveil" : label));
+        AssetPage.load(web, this, "index.html",
+                "ring=1&label=" + AssetPage.enc(label == null ? "Réveil" : label));
     }
 
     @Override
