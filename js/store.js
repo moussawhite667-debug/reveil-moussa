@@ -126,6 +126,7 @@ export function defaults() {
       sass: true,
       proof: true,
       parrot: true,
+      perroquet: { amitie: 50, caresses: 0, graines: 0, taquineries: 0, mood: 'curieux', last: 0, said: '…' },
       listenMic: false,
       keepAwake: true,
       vibrate: true,

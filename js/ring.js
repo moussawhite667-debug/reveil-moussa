@@ -51,6 +51,22 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+/* l'horloge du haut : le perroquet y élit domicile quand c'est son défi */
+function setClock(label) {
+  if (!el.clock) return;
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const sub = String(label || 'RÉVEIL').toUpperCase();
+  const bird = !!(S && S.list[S.index] && S.list[S.index].type === 'parrot') && Bird.enabled(Store.get());
+  el.clock.classList.toggle('is-bird', bird);
+  if (bird) {
+    // le perroquet remplace l'horloge : plus d'heure à surveiller, juste lui
+    el.clock.innerHTML = '<span class="clockbird">' + Bird.svgParrot(Bird.moodOf(Bird.state())) + '</span>';
+  } else {
+    el.clock.innerHTML = hh + '<small>' + escapeHtml(sub) + '</small>';
+  }
+}
+
 /* ===========================================================
    DÉMARRAGE
    =========================================================== */
@@ -93,15 +109,8 @@ export async function start(alarm, cb) {
   if (st.settings.keepAwake) Notify.keepAwake(true);
   Notify.show('Réveil Moussa — ' + (alarm.label || 'Debout'), 'Je suis là. Ouvre l\'app et relève les défis.', { tag: 'moussa-alarm' });
 
-  tickTimer = setInterval(() => {
-    if (!S) return;
-    const d = new Date();
-    el.clock.innerHTML = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') +
-      '<small>' + (S.alarm.label || 'RÉVEIL').toUpperCase() + '</small>';
-  }, 5000);
-  const d0 = new Date();
-  el.clock.innerHTML = String(d0.getHours()).padStart(2, '0') + ':' + String(d0.getMinutes()).padStart(2, '0') +
-    '<small>' + (alarm.label || 'RÉVEIL').toUpperCase() + '</small>';
+  setClock(alarm.label);
+  tickTimer = setInterval(() => { if (S) setClock(S.alarm.label); }, 5000);
 
   Sound.gong();
   const intro = Ch.pick(Store.LINES.wake).replace('Moussa', name());
@@ -142,6 +151,7 @@ function showChallenge() {
   S.locked = false;
 
   renderProgress();
+  setClock(S.alarm.label);
   el.bubble.classList.remove('shake');
   el.hint.textContent = ch.hint || '';
   el.zone.innerHTML = '';
@@ -610,20 +620,45 @@ function uiSpeak(ch) {
 /* ===========================================================
    LE PERROQUET
    =========================================================== */
+/* ===========================================================
+   LE PERROQUET — en grand, sur son perchoir, et interactif
+   -----------------------------------------------------------
+   Trois choses en même temps :
+     1. il crie toutes les `ch.gap` ms (le bruit qui empêche le
+        demi-sommeil) ;
+     2. on peut le toucher pendant le défi — le caresser calme
+        ses cris (le jeu devient possible), l'asticoter les
+        redouble (et il se venge) ;
+     3. la phrase doit être dite à voix haute malgré lui.
+   =========================================================== */
 function uiParrot(ch) {
   const target = ch.need || 1;
+  const D = (S && S.plan && S.plan.level) || (S && S.alarm && S.alarm.difficulty) || 2;
   let ok = 0;               // combien de fois la phrase a été dite correctement
   let yelling = null;       // le minuteur des cris
   let rec = null;
   let listening = false;
+  let calmUntil = 0;        // caresse = quelques secondes de répit
+  let calmTimer = null;
+
+  const p0 = Bird.state();
+  const mood0 = Bird.moodOf(p0);
 
   el.zone.innerHTML =
-    '<div class="parrotbox">' +
-      '<div class="parrot" id="parrot-bird" aria-hidden="true">🦜</div>' +
+    '<div class="aviary" id="parrot-stage">' +
+      '<div class="aviary-sky"></div>' +
+      '<div class="aviary-perch"></div>' +
+      '<div class="moodtag" id="parrot-mood">' + Bird.face(mood0) + ' ' + Bird.MOODS[mood0].label + '</div>' +
+      '<button class="birdbig" id="parrot-bird" aria-label="Caresser le perroquet">' + Bird.svgParrot(mood0) + '</button>' +
       '<div class="parrotcry" id="parrot-cry">…</div>' +
     '</div>' +
     '<p class="parrotsay" id="parrot-phrase">« ' + escapeHtml(ch.phrase) + ' »</p>' +
-    '<p class="small muted center" style="margin:2px 0 10px">Dis-le à voix haute, <b>malgré lui</b>.</p>' +
+    '<p class="small muted center" style="margin:2px 0 10px">Dis-le à voix haute, <b>malgré lui</b>. Touche-le pour le faire taire un instant.</p>' +
+    '<div class="birdrow">' +
+      '<button class="birdbtn" id="parrot-pet">🤲 Caresser</button>' +
+      '<button class="birdbtn" id="parrot-feed">🌰 Nourrir</button>' +
+      '<button class="birdbtn tease" id="parrot-tease">👉 Asticoter</button>' +
+    '</div>' +
     '<button class="tapzone" id="parrot-mic">🎙 ' + (target > 1 ? 'DIS-LE (' + target + ' fois)' : 'DIS-LE') +
       '<br><span style="font-size:13px;font-weight:600;opacity:.7">Appuie puis parle</span></button>' +
     '<div class="parrotcount" id="parrot-count"></div>' +
@@ -631,35 +666,77 @@ function uiParrot(ch) {
 
   const cry = $('#parrot-cry');
   const birdEl = $('#parrot-bird');
+  const moodEl = $('#parrot-mood');
   const countEl = $('#parrot-count');
   const mic = $('#parrot-mic');
   const manual = $('#parrot-manual');
+  const stage = $('#parrot-stage');
 
-  const renderCount = () => {
+  const drawCount = () => {
     countEl.innerHTML = Array.from({ length: target }, (_, i) =>
       '<i class="' + (i < ok ? 'on' : '') + '"></i>').join('');
   };
-  renderCount();
+  drawCount();
 
-  // --- les cris : le perroquet hurle par-dessus, de plus en plus fort ---
-  const shout = () => {
-    const line = Bird.noise();
-    cry.textContent = line;
-    cry.classList.remove('pop');
-    void cry.offsetWidth;      // relance l'animation
-    cry.classList.add('pop');
+  const setMood = (m, label) => {
+    const f = Bird.face(m);
+    try { birdEl.innerHTML = Bird.svgParrot(m); } catch (e) { birdEl.textContent = f; }
+    try { const cb = el.clock && el.clock.querySelector('.clockbird'); if (cb) cb.textContent = f; } catch (e) {}
+    moodEl.textContent = f + ' ' + (label || Bird.MOODS[m].label);
+    moodEl.classList.remove('bump');
+    void moodEl.offsetWidth;
+    moodEl.classList.add('bump');
+  };
+
+  const flap = () => {
     birdEl.classList.remove('flap');
     void birdEl.offsetWidth;
     birdEl.classList.add('flap');
-    // le perroquet parle aussi : voix aiguë, courte
-    if (ch.parrot) {
-      Voice.say(line, { voice: 'normal', settings: Object.assign({}, Store.get().settings, { voicePitch: 1.5, voiceRate: 1.15 }), duck: false });
-    }
+    try { setClock(S && S.alarm && S.alarm.label); } catch (e) {}
+  };
+
+  const pop = (line, pitch) => {
+    cry.textContent = line;
+    try {
+      const sv = birdEl.querySelector('svg');
+      if (sv) {
+        sv.classList.remove('talk');
+        void sv.getBoundingClientRect();
+        sv.classList.add('talk');
+        setTimeout(() => sv.classList.remove('talk'), 1100);
+      }
+    } catch (e) {}
+    cry.classList.remove('pop');
+    void cry.offsetWidth;
+    cry.classList.add('pop');
+    try {
+      Voice.say(line, {
+        voice: 'normal',
+        settings: Object.assign({}, Store.get().settings, { voicePitch: pitch || 1.5, voiceRate: 1.15 }),
+        duck: false
+      });
+    } catch (e) {}
+  };
+
+  // --- les cris : le perroquet hurle par-dessus, de plus en plus fort ---
+  const shout = () => {
+    if (!S) return;
+    flap();
+    if (Date.now() < calmUntil) return;      // caressé : il se tait un instant
+    pop(Bird.noise());
+  };
+
+  const restartYelling = (gap) => {
+    if (yelling) clearInterval(yelling);
+    yelling = null;
+    if (!ch.parrot) return;
+    yelling = setInterval(shout, gap || ch.gap);
   };
 
   if (ch.parrot) {
     setTimeout(shout, 400);
-    yelling = setInterval(shout, ch.gap);
+    restartYelling(ch.gap);
+    if (ch.mood && Bird.MOODS[ch.mood]) setMood(ch.mood);
   } else {
     cry.textContent = '(le perroquet est parti)';
   }
@@ -667,16 +744,17 @@ function uiParrot(ch) {
   const stopYelling = () => { if (yelling) { clearInterval(yelling); yelling = null; } };
 
   const success = () => {
+    if (!S) return;
     ok++;
-    renderCount();
+    drawCount();
     Sound.ui.ok(); vibrate(35);
     if (ok >= target) {
       stopYelling();
       mic.disabled = true; mic.style.opacity = '.5';
       manual.disabled = true; manual.style.opacity = '.5';
       const praise = Bird.comment(true);
-      cry.textContent = praise;
-      Voice.say(praise, { voice: 'normal', settings: Object.assign({}, Store.get().settings, { voicePitch: 1.4 }), duck: false });
+      setMood('vaniteux');
+      pop(praise, 1.4);
       Bird.remember(true);
       setTimeout(() => { if (S && S.list[S.index] === ch) good(); }, 900);
     } else {
@@ -685,15 +763,59 @@ function uiParrot(ch) {
   };
 
   const fail = (why) => {
+    if (!S) return;
     stopYelling();
     const sass = Bird.comment(false);
+    setMood('fache');
     cry.textContent = sass;
     Bird.remember(false);
     try { el.hint.textContent = sass; } catch (e) {}
     bad(why || 'Le perroquet n\'a rien entendu de correct.', true);
-    // le perroquet reprend ses cris après la réprimande
-    if (ch.parrot) setTimeout(() => { if (S && yelling === null) yelling = setInterval(shout, ch.gap); }, 1200);
+    if (ch.parrot) setTimeout(() => { if (S && yelling === null) restartYelling(); }, 1200);
   };
+
+  /* --- le toucher : caresser, nourrir, asticoter ------------------- */
+  const interact = kind => {
+    const r = Bird.touch(kind);
+    setMood(r.mood);
+    flap();
+    pop(r.phrase, kind === 'tease' ? 1.7 : 1.5);
+    vibrate(kind === 'tease' ? 40 : 20);
+
+    if (r.gift) {
+      const g = document.createElement('div');
+      g.className = 'giftpop';
+      g.textContent = '+ ' + r.gift;
+      stage.appendChild(g);
+      setTimeout(() => g.remove(), 1600);
+    }
+
+    // caresser ou nourrir calme les cris quelques secondes : c'est le
+    // moment où la phrase peut passer. Asticoter les redouble.
+    if (kind === 'pet') { calmUntil = Date.now() + 2600; }
+    if (kind === 'feed') {
+      calmUntil = Date.now() + 4200;
+      if (ch.parrot) restartYelling(Math.round(ch.gap * 0.75));
+    }
+    if (kind === 'tease') {
+      calmUntil = 0;
+      if (ch.parrot) restartYelling(Math.max(700, Math.round(ch.gap * 0.55)));
+      setTimeout(() => {
+        if (!S) return;
+        if (S.list[S.index] !== ch) return;
+        pop('Et voilà. Maintenant il crie plus vite. Bravo.');
+      }, 1500);
+    }
+    return r;
+  };
+
+  $('#parrot-pet').onclick = () => interact('pet');
+  $('#parrot-feed').onclick = () => interact('feed');
+  $('#parrot-tease').onclick = () => interact('tease');
+  birdEl.onclick = () => interact('pet');
+  birdEl.oncontextmenu = e => { e.preventDefault(); interact('tease'); };
+
+  if (calmTimer) clearInterval(calmTimer);
 
   // --- la reconnaissance vocale, si l'appareil en a une ---
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -704,6 +826,7 @@ function uiParrot(ch) {
   }
 
   mic.onclick = () => {
+    if (!S) return;
     if (listening) { try { rec.abort(); } catch (e) {} }
     try { rec = new SR(); } catch (e) { cry.textContent = 'Micro indisponible.'; return; }
     rec.lang = 'fr-FR';
@@ -712,6 +835,8 @@ function uiParrot(ch) {
     listening = true;
     mic.classList.add('listening');
     Sound.duck(6000);
+    // il se penche pour écouter : c'est le moment de parler
+    calmUntil = Date.now() + 5000;
 
     let done = false;
     const guard = setTimeout(() => {
@@ -727,8 +852,7 @@ function uiParrot(ch) {
       const alts = [...e.results[0]].map(x => x.transcript);
       const best = alts.map(a => ({ a, s: Bird.scores(ch.phrase, a) })).sort((x, y) => y.s - x.s)[0];
       cry.textContent = '« ' + (best.a || '…') + ' »';
-      const d = (S && S.plan && S.plan.level) || (S && S.alarm && S.alarm.difficulty) || 2;
-      if (Bird.judge(ch.phrase, best.a, d)) {
+      if (Bird.judge(ch.phrase, best.a, D)) {
         success();
       } else {
         fail('Ce n\'est pas la phrase.');

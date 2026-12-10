@@ -396,28 +396,84 @@ footer.legal{margin:24px 0 0;text-align:center;font-size:11px;color:var(--dim-2)
 /* ===========================================================
    LE PERROQUET
    =========================================================== */
-.parrotbox {
-  position: relative; margin: 2px 0 10px;
-  padding: 14px 12px 12px;
-  border-radius: 16px;
-  background: radial-gradient(120% 140% at 50% 0%, rgba(255,196,64,.16), rgba(255,63,108,.06) 60%, transparent);
-  border: 1px solid rgba(255,196,64,.22);
+/* le grand volailler : il occupe la moitié de l'écran, c'est le point
+   de mire du défi, pas une vignette décorative */
+.aviary {
+  position: relative;
+  height: min(42vh, 300px);
+  min-height: 200px;
+  margin: 0 0 10px;
+  border-radius: 22px;
   overflow: hidden;
+  border: 1px solid rgba(255,196,64,.28);
+  background:
+    radial-gradient(120% 90% at 50% 8%, rgba(255,209,102,.20), transparent 62%),
+    radial-gradient(90% 70% at 20% 100%, rgba(255,46,84,.14), transparent 70%),
+    linear-gradient(180deg, #141826 0%, #0c0f18 100%);
+  box-shadow: inset 0 -30px 60px rgba(0,0,0,.55);
 }
-.parrot { font-size: 44px; line-height: 1; text-align: center; }
-.parrot.flap { animation: parrotFlap .42s ease-in-out; }
+.aviary-sky {
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(1.6px 1.6px at 18% 26%, rgba(255,255,255,.55), transparent),
+    radial-gradient(1.4px 1.4px at 72% 18%, rgba(255,255,255,.42), transparent),
+    radial-gradient(1.8px 1.8px at 44% 40%, rgba(255,209,102,.5), transparent),
+    radial-gradient(1.3px 1.3px at 86% 52%, rgba(255,255,255,.35), transparent);
+  opacity: .7; pointer-events: none;
+}
+.aviary-perch {
+  position: absolute; left: 14%; right: 14%; bottom: 21%; height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #7a5636, #432c1b);
+  box-shadow: 0 8px 20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.aviary-perch::after {   /* la chaîne du perchoir */
+  content: ""; position: absolute; left: 50%; top: -120px; width: 3px; height: 120px;
+  transform: translateX(-50%);
+  background: repeating-linear-gradient(180deg, rgba(255,255,255,.35) 0 5px, rgba(255,255,255,.08) 5px 10px);
+  opacity: .5;
+}
+.moodtag {
+  position: absolute; top: 10px; left: 10px;
+  font-size: 11px; font-weight: 800; letter-spacing: .04em;
+  padding: 5px 10px; border-radius: 999px;
+  background: rgba(0,0,0,.42); border: 1px solid rgba(255,255,255,.16);
+  color: #ffe6a8; backdrop-filter: blur(6px);
+}
+.moodtag.bump { animation: cryPop .34s cubic-bezier(.2,.9,.2,1); }
+
+.birdbig {
+  position: absolute; left: 50%; bottom: 19%;
+  transform: translateX(-50%);
+  font-size: clamp(96px, 30vw, 168px);
+  line-height: 1;
+  background: none; border: 0; padding: 0; margin: 0;
+  cursor: pointer;
+  filter: drop-shadow(0 18px 26px rgba(0,0,0,.6));
+  /* pas d'animation ici : elle écraserait le translateX(-50%) du centrage.
+     C'est le SVG à l'intérieur qui respire. */
+  transition: transform .12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.birdbig:active { transform: translateX(-50%) scale(.94) rotate(-4deg); }
+.birdbig.flap { animation: parrotFlap .42s ease-in-out; }
 @keyframes parrotFlap {
-  0%   { transform: rotate(0) scale(1); }
-  35%  { transform: rotate(-9deg) scale(1.14); }
-  70%  { transform: rotate(7deg) scale(1.06); }
-  100% { transform: rotate(0) scale(1); }
+  0%   { transform: translateX(-50%) rotate(0) scale(1); }
+  35%  { transform: translateX(-50%) rotate(-10deg) scale(1.16); }
+  70%  { transform: translateX(-50%) rotate(8deg) scale(1.07); }
+  100% { transform: translateX(-50%) rotate(0) scale(1); }
 }
-.parrotcry {
-  margin-top: 8px; text-align: center;
-  font-weight: 800; font-size: 15px; line-height: 1.3;
+@keyframes birdBob {
+  0%, 100% { transform: translateX(-50%) translateY(0) rotate(-1deg); }
+  50%      { transform: translateX(-50%) translateY(-7px) rotate(1deg); }
+}
+.aviary .parrotcry {
+  position: absolute; left: 10px; right: 10px; bottom: 8px;
+  text-align: center;
+  font-weight: 900; font-size: 15px; line-height: 1.25;
   color: #ffd166; letter-spacing: -.01em;
-  text-shadow: 0 2px 12px rgba(255,196,64,.35);
-  min-height: 20px;
+  text-shadow: 0 2px 14px rgba(0,0,0,.9), 0 0 22px rgba(255,196,64,.45);
+  min-height: 19px;
 }
 .parrotcry.pop { animation: cryPop .34s cubic-bezier(.2,.9,.2,1); }
 @keyframes cryPop {
@@ -425,6 +481,34 @@ footer.legal{margin:24px 0 0;text-align:center;font-size:11px;color:var(--dim-2)
   60%  { transform: scale(1.08) rotate(1deg); opacity: 1; }
   100% { transform: scale(1) rotate(0); }
 }
+.giftpop {
+  position: absolute; left: 50%; top: 11%;
+  transform: translateX(-50%);
+  font-size: 13px; font-weight: 800;
+  padding: 6px 12px; border-radius: 999px;
+  background: rgba(70,211,154,.16); border: 1px solid rgba(70,211,154,.5);
+  color: #8ef0c2; white-space: nowrap;
+  animation: giftUp 1.6s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes giftUp {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(10px) scale(.85); }
+  18%  { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-46px) scale(1); }
+}
+
+.birdrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 10px; }
+.birdbtn {
+  padding: 11px 6px; border-radius: 14px;
+  font-size: 13px; font-weight: 800;
+  color: #f2f4fa; cursor: pointer;
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.14);
+  transition: transform .1s ease, background .15s ease;
+}
+.birdbtn:active { transform: scale(.95); background: rgba(255,255,255,.16); }
+.birdbtn.tease { border-color: rgba(255,46,84,.42); color: #ffb0bd; }
+
 .parrotsay {
   text-align: center; font-size: 15px; font-weight: 700;
   color: #f2f4fa; margin: 0 0 4px; line-height: 1.35;
@@ -436,3 +520,99 @@ footer.legal{margin:24px 0 0;text-align:center;font-size:11px;color:var(--dim-2)
 }
 .parrotcount i.on { background: linear-gradient(90deg,#ffd166,#46d39a); }
 #parrot-mic.listening { box-shadow: 0 0 0 3px rgba(255,209,102,.35), 0 12px 34px rgba(255,209,102,.18); }
+
+/* ---------- le perroquet chez lui (écran Activité) ---------- */
+.birdecran-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.birdface{
+  font-size:44px;line-height:1;flex:none;
+  filter:drop-shadow(0 8px 16px rgba(0,0,0,.5));
+  animation:birdBob2 3.4s ease-in-out infinite;
+}
+.birdface.bump{animation:birdNudge .4s cubic-bezier(.2,.9,.2,1)}
+@keyframes birdBob2{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-5px) rotate(2deg)}}
+@keyframes birdNudge{0%{transform:scale(1)}40%{transform:scale(1.22) rotate(-8deg)}100%{transform:scale(1)}}
+.birdmetre{height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:12px 0 10px}
+.birdmetre > i{display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,#ff2e54,#ff8a3d,#ffd166,#46d39a);transition:width .45s ease}
+.birdsay{
+  font-size:14px;font-weight:700;color:#ffd166;line-height:1.35;
+  min-height:20px;margin:0 0 12px;text-shadow:0 2px 10px rgba(255,196,64,.25)
+}
+
+/* le perroquet prend la place de l'horloge pendant son défi */
+#ring-clock.is-bird{font-size:0;line-height:1;min-height:0;margin:-6px 0 0;display:flex;align-items:center;justify-content:center}
+.clockbird{font-size:clamp(88px,26vw,132px);line-height:1;display:block;
+  filter:drop-shadow(0 12px 22px rgba(0,0,0,.55));animation:birdBob2 3.4s ease-in-out infinite}
+.aviary .birdbig{font-size:clamp(132px,42vw,230px)}
+
+/* ---------- le perroquet dessiné : il bouge, il cligne, il crie ---------- */
+.birdsvg{display:block;width:100%;height:100%;overflow:visible}
+.birdsvg .b-shadow{fill:rgba(0,0,0,.42)}
+.birdsvg .b-wing{transform-origin:58px 56px}
+.birdsvg .b-tail{transform-origin:40px 70px}
+.birdsvg .b-jaw{transform-origin:66px 41px}
+.birdsvg .b-lids{transform-origin:62px 33px}
+.birdsvg .b-z,.birdsvg .b-heart,.birdsvg .b-spark{opacity:0}
+
+.birdbig{display:flex;align-items:center;justify-content:center;width:min(52vw,206px);height:min(52vw,206px)}
+.birdbig .birdsvg{animation:birdBob 3.6s ease-in-out infinite;width:100%;height:100%}
+.birdbig.flap .birdsvg{animation:parrotFlap .42s ease-in-out}
+@keyframes parrotFlap{
+  0%{transform:rotate(0) scale(1)}35%{transform:rotate(-9deg) scale(1.12)}
+  70%{transform:rotate(7deg) scale(1.05)}100%{transform:rotate(0) scale(1)}
+}
+@keyframes birdBob{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(-6px) rotate(1.2deg)}}
+
+/* il cligne des yeux, tout le temps */
+.birdsvg .b-lids{animation:birdBlink 4.6s infinite}
+@keyframes birdBlink{
+  0%,92%,100%{transform:scaleY(1)}
+  95%{transform:scaleY(.06)}
+}
+
+/* il crie : le bec du bas claque et l'aile bat */
+.birdsvg.talk .b-jaw{animation:birdJaw .24s ease-in-out 4 alternate}
+.birdsvg.talk .b-wing{animation:birdWing .26s ease-in-out 4 alternate}
+@keyframes birdJaw{from{transform:rotate(0)}to{transform:rotate(9deg)}}
+@keyframes birdWing{from{transform:rotate(0)}to{transform:rotate(-13deg)}}
+
+/* HUMEURS */
+/* fâché : crête hérissée, sourcil froncé, il tremble */
+.mood-fache .b-crest{transform:rotate(-11deg) translateY(-2px);transform-origin:50px 24px}
+.mood-fache .b-brow{transform:rotate(16deg);transform-origin:62px 28px;stroke:#5c1515;stroke-width:2.6}
+.mood-fache .b-iris{transform:translate(-1.2px,0)}
+.mood-fache .b-lids{animation:birdAngry .5s infinite}
+@keyframes birdAngry{0%,100%{transform:translateX(-1px)}50%{transform:translateX(1px)}}
+/* jaloux : sourcil en coin, œil qui louche */
+.mood-jaloux .b-brow{transform:rotate(-13deg);transform-origin:62px 28px}
+.mood-jaloux .b-iris{transform:translate(-2px,1px)}
+.mood-jaloux .b-spark{opacity:1;animation:birdPulse 1.6s infinite}
+/* excité : crête dressée, ailes qui vibrent, étincelles */
+.mood-excite .b-crest{transform:translateY(-4px) scale(1.12);transform-origin:50px 24px}
+.mood-excite .b-wing{animation:birdWing .9s ease-in-out infinite alternate}
+.mood-excite .b-spark{opacity:1;animation:birdPulse 1.1s infinite}
+.mood-excite .b-heart{opacity:1;animation:birdPulse 1.4s infinite}
+/* vaniteux : tête haute, petit air supérieur */
+.mood-vaniteux .b-head{transform:translateY(-3px) rotate(-4deg);transform-origin:53px 40px}
+.mood-vaniteux .b-brow{transform:rotate(-9deg);transform-origin:62px 28px}
+.mood-vaniteux .b-spark{opacity:1;animation:birdPulse 2s infinite}
+/* blasé : paupières à moitié baissées */
+.mood-blase .b-lid{transform:translateY(3.4px)}
+.mood-blase .b-brow{transform:rotate(4deg);transform-origin:62px 28px;opacity:.6}
+/* endormi : œil fermé, il respire, des z */
+
+.mood-endormi .b-eyeball,.mood-endormi .b-iris{opacity:0}
+.mood-endormi .b-lids{animation:none}
+.mood-endormi .b-lid{transform:translateY(4px) scaleY(1.6);stroke:#1b2b21;stroke-width:1.6}
+.mood-endormi .b-body{animation:birdBreath 3.2s ease-in-out infinite;transform-origin:50px 70px}
+.mood-endormi .b-z{opacity:1;animation:birdPulse 2.6s infinite}
+.mood-endormi .b-crest{transform:rotate(14deg) translateY(3px);transform-origin:50px 24px}
+@keyframes birdBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+@keyframes birdPulse{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+
+/* la carte compagnon de l'écran Activité */
+.birdface{width:74px;height:74px;flex:none;font-size:0;animation:none}
+.birdface .birdsvg{animation:birdBob 3.4s ease-in-out infinite}
+/* l'oiseau de l'horloge */
+.clockbird{width:min(30vw,112px);height:min(30vw,112px);display:inline-block}
+.clockbird .birdsvg{animation:birdBob 4s ease-in-out infinite}

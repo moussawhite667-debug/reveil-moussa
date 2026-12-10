@@ -14,7 +14,7 @@ import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -531,6 +531,7 @@ function renderActivity() {
       ? Brain.level(st.alarms[0], st).level + '/5' : '—';
     $b('#br-mornings').textContent = b.mornings;
     $b('#br-bar').style.width = (b.score == null ? 0 : b.score) + '%';
+    renderBird(st);
     const pb = Bird.summary(st);
     const pe = $b('#br-parrot');
     if (pe) pe.textContent = '🦜 ' + pb.verdict +
@@ -1089,3 +1090,40 @@ window.MOUSSA = {
   pending: () => pendingUpdate,
   challenges: Ch
 };
+
+
+/* ---------- le perroquet, sur son écran ---------- */
+function renderBird() {
+  const face = $('#bird-face'), bar = $('#bird-bar'), stt = $('#bird-state'), say = $('#bird-say');
+  if (!face) return;
+  const p = Bird.state();
+  const m = Bird.moodOf(p);
+  face.innerHTML = Bird.svgParrot(m);
+  bar.style.width = Math.max(4, Math.round(p.amitie)) + '%';
+  stt.textContent = Bird.MOODS[m].label + ' \u00b7 amiti\u00e9 ' + Math.round(p.amitie) + '/100' +
+    (p.graines ? ' \u00b7 ' + p.graines + ' graine' + (p.graines > 1 ? 's' : '') : '');
+  say.textContent = '\u00ab ' + (p.said || Bird.MOODS[m].cry) + ' \u00bb';
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-bird]');
+  if (!b) return;
+  const kind = b.dataset.bird;
+  const r = Bird.touch(kind);
+  renderBird();
+  const say = $('#bird-say');
+  if (say) say.textContent = '\u00ab ' + r.phrase + (r.gift ? ' \u00bb ' : ' \u00bb');
+  const face = $('#bird-face');
+  if (face) {
+    face.innerHTML = Bird.svgParrot(r.mood);
+    face.classList.remove('bump'); void face.offsetWidth; face.classList.add('bump');
+  }
+  if (b.dataset.gift !== '1') toast('« ' + r.phrase + ' »' + (r.gift ? ' (+ ' + r.gift + ')' : ''));
+  try {
+    Voice.say(r.phrase, {
+      voice: 'normal',
+      settings: Object.assign({}, Store.get().settings, { voicePitch: kind === 'tease' ? 1.7 : 1.5 }),
+      duck: false
+    });
+  } catch (err) {}
+});

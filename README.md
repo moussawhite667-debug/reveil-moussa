@@ -33,6 +33,18 @@ Le mécanisme de réveil est précis, et ce n'est pas l'humour :
 5. **Après l'échec, il commente** : « Il a pondu un œuf. », « Deux neurones, un
    seul réveillé. » — et ses moqueries sont enregistrées.
 
+**Il est en grand et il répond.** Pendant son défi, le perroquet occupe la
+place de l'horloge et la moitié de l'écran, sur son perchoir. On peut:
+
+- **le caresser** — il se calme deux secondes et demie, le temps de placer la phrase ;
+- **le nourrir** — quatre secondes de répit, mais il reprend ses cris plus vite ;
+- **l'asticoter** — il crie deux fois plus vite et il se venge.
+
+Il a une humeur (endormi, curieux, excité, jaloux, fâché, vaniteux, blasé) qui
+monte et descend avec ce qu'on lui fait : elle change son visage, ses cris et
+ses réponses. On le retrouve sur l'écran **Activité**, avec sa jauge d'amitié,
+et il dort quand on ne s'occupe pas de lui depuis trois heures.
+
 Réglable dans **Réglages → Le perroquet**. Coupé, le défi devient un simple
 « dis-le à voix haute ». Ses craquages entrent dans le score du matin, à moitié
 du poids d'une erreur : ce n'est pas grave, mais ça veut dire qu'on n'articulait
