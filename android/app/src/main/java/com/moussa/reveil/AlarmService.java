@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.IBinder;
@@ -76,7 +77,12 @@ public class AlarmService extends Service {
         act.putExtra("label", label);
         act.putExtra("hour", hour);
         act.putExtra("minute", minute);
-        startActivity(act);
+        try {
+            startActivity(act);
+        } catch (Exception e) {
+            // Android 10+ peut refuser d'ouvrir une activité depuis l'arrière-plan :
+            // la notification plein écran (setFullScreenIntent) prend le relais.
+        }
 
         return START_STICKY;
     }
@@ -118,18 +124,63 @@ public class AlarmService extends Service {
         return b.getNotification();
     }
 
+    private AudioManager audio;
+    private int savedVolume = -1;
+    private int savedRingerMode = -1;
+
+    /**
+     * Fait vraiment sonner l'alarme, même en silencieux :
+     *  - usage ALARM (le flux « alarme », pas le flux « média ») ;
+     *  - on coupe le mode silencieux le temps de la sonnerie et on pousse le
+     *    volume alarme au maximum, puis on remet tout en place.
+     */
     private void playSound() {
         try {
-            player = MediaPlayer.create(this, R.raw.alarm_soft);
-            if (player == null) return;
-            player.setLooping(true);
-            player.setVolume(1f, 1f);
+            audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (audio != null) {
+                savedVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM);
+                savedRingerMode = audio.getRingerMode();
+                int max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+                audio.setStreamVolume(AudioManager.STREAM_ALARM, max, 0);
+                if (savedRingerMode == AudioManager.RINGER_MODE_SILENT) {
+                    audio.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
+                }
+            }
+            int res = R.raw.alarm_soft;
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build();
+            player = new MediaPlayer();
             player.setAudioAttributes(attrs);
+            android.content.res.AssetFileDescriptor afd = null;
+            try {
+                afd = getResources().openRawResourceFd(res);
+                if (afd == null) throw new IllegalStateException("resource absente");
+                player.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                afd.close();
+            } catch (Exception e) {
+                try { player.release(); } catch (Exception ignored) { }
+                player = MediaPlayer.create(this, res);   // repli simple
+                if (player == null) return;
+                player.setAudioAttributes(attrs);
+            }
+            if (player == null) return;
+            player.setLooping(true);
+            player.setVolume(1f, 1f);
+            player.prepare();
             player.start();
+        } catch (Exception ignored) { }
+    }
+
+    /** rend le téléphone comme on l'a trouvé */
+    private void restoreVolume() {
+        try {
+            if (audio == null) return;
+            if (savedVolume >= 0) audio.setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0);
+            if (savedRingerMode >= 0) audio.setRingerMode(savedRingerMode);
+            savedVolume = -1;
+            savedRingerMode = -1;
         } catch (Exception ignored) { }
     }
 
@@ -153,6 +204,7 @@ public class AlarmService extends Service {
         try {
             if (vibrator != null) vibrator.cancel();
         } catch (Exception ignored) { }
+        restoreVolume();
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE);
@@ -172,6 +224,12 @@ public class AlarmService extends Service {
         ch.setBypassDnd(true);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         ch.setSound(null, null);   // le son est joué par le MediaPlayer
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ch.setAllowBubbles(false);
+            ch.setBypassDnd(true);
+        }
+        ch.setShowBadge(false);
+        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(ch);
     }
 

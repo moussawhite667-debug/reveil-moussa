@@ -23,3 +23,17 @@
 
 # WebView et appcompat
 -dontwarn android.webkit.**
+
+# --- poste de garde (vérifications de signature, scellés) ---
+-keep class com.moussa.reveil.security.** { *; }
+-dontwarn com.moussa.reveil.security.**
+
+# le pont JS est appelé par réflexion depuis le WebView
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# pas de fuite de noms internes utiles à l'attaquant
+-adaptclassstrings
+-repackageclasses 'm'
+-allowaccessmodification

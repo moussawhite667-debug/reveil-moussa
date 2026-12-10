@@ -14,7 +14,7 @@ import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.13.0';
+const VERSION = '1.14.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -765,6 +765,71 @@ function renderEnv() {
     if (bx) bx.onclick = () => { Notify.requestExactAlarm(); setTimeout(renderEnv, 900); };
     if (bb) bb.onclick = () => { Notify.requestBatteryExemption(); setTimeout(renderEnv, 900); };
   }
+  renderSecurity(nat);
+}
+
+/* ---- écran « Sécurité » : ce que l'app vérifie d'elle-même ---- */
+function renderSecurity(nat) {
+  const box = $('#sec-list');
+  if (!box) return;
+  const hint = $('#sec-hint');
+  const rows = [];
+  const push = (k, ok, txt) => rows.push({ k: k, ok: ok, txt: txt || '' });
+
+  const sec = nat ? Notify.nativeSecurity() : null;
+  const p = Notify.nativePermissions();
+
+  if (nat) {
+    if (sec) {
+      push('Signature de l\'application', sec.signature === true,
+        sec.signature ? 'certificat d\'origine' : 'APK étranger : pont JS coupé');
+      push('Code de la page', sec.scelles === 'conforme',
+        sec.scelles === 'conforme' ? 'scellés intacts'
+          : sec.scelles === 'modifie' ? 'fichiers modifiés hors compilation'
+            : sec.scelles === 'absent' ? 'aucun scellé (première ouverture)' : 'vérification impossible');
+      push('Débogage', sec.debuggable !== true && sec.debugger !== true, 'aucun débogueur');
+      push('Émulateur', sec.emulateur !== true, sec.emulateur ? 'machine virtuelle détectée' : 'vrai téléphone');
+    } else {
+      push('Signature de l\'application', false, 'rapport indisponible');
+    }
+    push('Alarme exacte', p.exact, p.exact ? 'accordée' : 'à autoriser');
+    push('Batterie', p.battery, p.battery ? 'sans restriction' : 'à autoriser');
+  }
+  push('Notifications', Notify.permission() === 'granted',
+    Notify.permission() === 'granted' ? 'accordées' : 'non accordées');
+  push('Chargements externes', false, 'aucun (page autonome)');
+  push('Données envoyées', false, 'aucune (tout reste local)');
+
+  box.innerHTML = rows.map(r =>
+    '<div class="envrow"><span>' + r.k + '</span>' +
+    '<b class="' + (r.ok ? 'ok' : (nat ? 'amber' : 'muted')) + '">' +
+    (r.txt || (r.ok ? 'oui' : 'non')) + '</b></div>').join('');
+
+  if (hint) {
+    hint.textContent = nat
+      ? 'Le pont JavaScript est coupé si la signature ne correspond pas : un APK resigné ne peut pas programmer tes alarmes.'
+      : 'Version web : la signature et les scellés ne se vérifient que dans l\'application Android.';
+  }
+
+  const rf = $('#sec-refresh');
+  if (rf) rf.onclick = () => { renderEnv(); toast('Vérification refaite.', 1400); };
+  const hd = $('#sec-harden');
+  if (hd) hd.onclick = () => { hardenAll(); };
+}
+
+/* demande, en rafale, toutes les autorisations utiles au réveil */
+function hardenAll() {
+  const done = [];
+  if (Notify.isNative()) {
+    try { Notify.requestExactAlarm(); done.push('alarme exacte'); } catch (e) {}
+    try { Notify.requestBatteryExemption(); done.push('batterie'); } catch (e) {}
+    try { Notify.requestNativeNotifications(); done.push('notifications'); } catch (e) {}
+  } else if (Notify.permission() === 'default') {
+    try { Notify.requestPermission(); } catch (e) {}
+    done.push('notifications');
+  }
+  toast(done.length ? 'Demandé : ' + done.join(', ') + '.' : 'Tout est déjà autorisé.', 2600);
+  setTimeout(() => { syncNative(); renderEnv(); }, 1200);
 }
 
 /* ===========================================================

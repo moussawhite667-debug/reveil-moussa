@@ -115,6 +115,14 @@ export function nativePermissions() {
   return { exact, battery };
 }
 
+export function nativeSecurity() {
+  if (!isNative()) return null;
+  try {
+    const raw = window.Native.securityReport();
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
 export function requestExactAlarm() {
   try { window.Native.askExactAlarmPermission(); } catch (e) {}
 }

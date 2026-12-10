@@ -105,6 +105,25 @@ public class NativeBridge {
         return a == null ? "" : a;
     }
 
+    /** diagnostic de sécurité, pour l'écran « Sécurité » de l'application */
+    @JavascriptInterface
+    public String securityReport() {
+        boolean sig = com.moussa.reveil.security.Sec.signatureOk(activity);
+        boolean dbg = com.moussa.reveil.security.Sec.debuggable(activity);
+        boolean att = com.moussa.reveil.security.Sec.debuggerAttached();
+        boolean emu = com.moussa.reveil.security.Sec.emulator();
+        String sealed = com.moussa.reveil.security.Integrity.state(activity);
+        return "{\"signature\":" + sig + ",\"debuggable\":" + dbg +
+                ",\"debugger\":" + att + ",\"emulateur\":" + emu +
+                ",\"scelles\":\"" + sealed + "\"}";
+    }
+
+    /** état réel des autorisations de réveil : exact, batterie, notifications */
+    @JavascriptInterface
+    public String alarmDiagnostics() {
+        return AlarmScheduler.diagnostics(activity);
+    }
+
     @JavascriptInterface
     public boolean canScheduleExact() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

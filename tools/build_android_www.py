@@ -107,6 +107,14 @@ def main():
         if src.exists():
             shutil.copytree(src, ASSETS / d)
 
+    # ---------- 4bis. scellés d'intégrité ----------
+    try:
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import build_seals as _seals
+        _seals.main()
+    except Exception as _e:
+        print('avertissement : scellés non régénérés', _e)
+
     # ---------- 5. sons natifs ----------
     RAW.mkdir(parents=True, exist_ok=True)
     for name, out in [('alarm-soft.wav', 'alarm_soft.wav'),

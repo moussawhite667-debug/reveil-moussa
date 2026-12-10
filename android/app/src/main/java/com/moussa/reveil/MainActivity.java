@@ -32,6 +32,21 @@ public class MainActivity extends AppCompatActivity {
         // on (re)programme les réveils à chaque ouverture
         AlarmScheduler.scheduleAll(this);
 
+        // --- poste de garde : signature, binaire, scellés de la page ---
+        // On ne bloque pas l'application (une alarme doit sonner), mais on
+        // refuse la passerelle JavaScript si l'APK n'est pas le nôtre : une
+        // version resignée ne doit pas pouvoir piloter les alarmes.
+        // un build de développement (débogable) garde son pont pour pouvoir
+        // travailler ; un build de production resigné le perd.
+        final boolean devBuild = com.moussa.reveil.security.Sec.debuggable(this);
+        final boolean trusted = com.moussa.reveil.security.Sec.signatureOk(this) || devBuild;
+        if (!trusted) {
+            try { web.removeJavascriptInterface("Native"); } catch (Exception ignored) { }
+        }
+        new Thread(() -> {
+            try { com.moussa.reveil.security.Integrity.check(MainActivity.this); } catch (Exception ignored) { }
+        }).start();
+
         // si une alarme a été coupée depuis la notification, on le signale à la page
         handleAlarmScreenRequest(getIntent());
     }

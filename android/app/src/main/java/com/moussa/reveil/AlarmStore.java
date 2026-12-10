@@ -66,6 +66,15 @@ public class AlarmStore {
         return out;
     }
 
+    /** petit drapeau de diagnostic (alarmes exactes présentes ou non) */
+    public static void setFlag(Context ctx, String key, String value) {
+        prefs(ctx).edit().putString("flag_" + key, value).apply();
+    }
+
+    public static String getFlag(Context ctx, String key) {
+        return prefs(ctx).getString("flag_" + key, "");
+    }
+
     public static void setSnoozeUntil(Context ctx, long when) {
         prefs(ctx).edit().putLong("snooze", when).apply();
     }

@@ -19,6 +19,32 @@ import androidx.core.app.ActivityCompat;
 /** Réglages communs aux deux WebView (app + écran d'alarme). */
 public class WebViewSetup {
 
+    /** la page de l'app et ses fichiers — seule origine servie dans la WebView */
+    private static boolean allowedUrl(String url) {
+        if (url == null) return false;
+        if (url.startsWith("data:") || url.startsWith("blob:")) return true;   // générés sur place
+        if (url.startsWith(AssetPage.ORIGIN)) return true;
+        // canal de mise à jour : la seule sortie réseau autorisée
+        return isUpdateUrl(url);
+    }
+
+    /** hôtes du canal de mise à jour (GitHub) — tout le reste est bloqué */
+    private static boolean isUpdateUrl(String url) {
+        if (!url.startsWith("https://")) return false;
+        String host = Uri.parse(url).getHost();
+        if (host == null) return false;
+        host = host.toLowerCase(java.util.Locale.ROOT);
+        return host.equals("github.com") || host.equals("objects.githubusercontent.com")
+                || host.equals("api.github.com") || host.equals("moussawhite667-debug.github.io");
+    }
+
+    /** un lien que l'on accepte de confier au navigateur */
+    private static boolean isWebLink(String url) {
+        return url.startsWith("https://") || url.startsWith("http://")
+                || url.startsWith("mailto:") || url.startsWith("tel:");
+    }
+
+
     public static void apply(final WebView web, final Activity activity) {
         WebSettings s = web.getSettings();
 
@@ -92,6 +118,14 @@ public class WebViewSetup {
                     WebView view, android.webkit.WebResourceRequest req) {
                 try {
                     String url = req.getUrl().toString();
+                    // LISTE BLANCHE : la page de l'app, ses clips, et le seul
+                    // canal HTTPS de mise à jour. Tout le reste est refusé
+                    // (publicités, traqueurs, balises injectées).
+                    if (!allowedUrl(url)) {
+                        return new android.webkit.WebResourceResponse(
+                                "text/plain", "UTF-8",
+                                new java.io.ByteArrayInputStream(new byte[0]));
+                    }
                     if (url.startsWith(AssetPage.ORIGIN)) {
                         String path = url.substring(AssetPage.ORIGIN.length());
                         int q = path.indexOf('?');
@@ -116,13 +150,25 @@ public class WebViewSetup {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                if (url.startsWith("file://")) return false;
+                // jamais de file:// depuis la page (l'app n'en a aucun besoin)
+                if (url == null || url.startsWith("file:") || url.startsWith("javascript:")
+                        || url.startsWith("data:")) return true;
                 // les pages de l'application (confidentialité) restent dedans
                 if (url.startsWith(AssetPage.ORIGIN)) return false;
-                try {
-                    activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                } catch (Exception ignored) { }
+                // un lien externe ne s'ouvre jamais dans la WebView : il part
+                // vers le navigateur, sans rien d'autre que l'adresse
+                if (isWebLink(url)) {
+                    try {
+                        activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (Exception ignored) { }
+                }
                 return true;
+            }
+
+            @Override
+            public void onReceivedSslError(WebView view, android.webkit.SslErrorHandler handler,
+                                           android.net.http.SslError error) {
+                handler.cancel();   // aucun certificat douteux, jamais
             }
         });
 
