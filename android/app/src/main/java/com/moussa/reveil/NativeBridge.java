@@ -36,6 +36,30 @@ public class NativeBridge {
         this.web = web;
     }
 
+    /** démarre le téléchargement de la mise à jour et ouvre l'installateur */
+    @JavascriptInterface
+    public void installUpdate(String url, String versionName) {
+        Updater.install(activity, url);
+    }
+
+    /** numéro de version installé (sert à comparer avec le canal) */
+    @JavascriptInterface
+    public int versionCode() {
+        try {
+            return activity.getPackageManager()
+                    .getPackageInfo(activity.getPackageName(), 0).versionCode;
+        } catch (Exception e) { return 0; }
+    }
+
+    /** nom de version installé, lisible */
+    @JavascriptInterface
+    public String versionName() {
+        try {
+            return activity.getPackageManager()
+                    .getPackageInfo(activity.getPackageName(), 0).versionName;
+        } catch (Exception e) { return ""; }
+    }
+
     @JavascriptInterface
     public String platform() {
         return "android";

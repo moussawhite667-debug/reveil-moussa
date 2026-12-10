@@ -14,6 +14,31 @@ Et un **projet Android natif** qui sonne écran éteint, application fermée.
 
 ---
 
+## 🔄 Mise à jour automatique
+
+L'app installée se met à jour **par-dessus elle-même**, sans désinstallation :
+un bandeau « Version X disponible » apparaît, un appui télécharge l'APK et
+Android propose de l'installer. Réveils, réglages et statistiques sont conservés.
+
+Ce qui rend cela possible :
+
+| Pièce | Rôle |
+|---|---|
+| `KEYSTORE_*` (secrets du dépôt) | signature **identique** à chaque compilation — sans elle Android refuse la mise à jour |
+| `versionCode` = nombre de commits | numéro qui **ne fait que monter**, condition exigée par Android |
+| release `latest` | `latest.json` + `reveil-moussa.apk`, **toujours** à la même URL |
+| `js/update.js` | interroge le canal (une fois par jour), affiche le bandeau |
+| `Updater.java` | télécharge l'APK et ouvre l'installateur système |
+
+Pour publier une mise à jour, rien de plus qu'avant :
+
+```
+git tag v1.6.0 && git push origin v1.6.0
+```
+
+L'app installée la proposera d'elle-même dans les 12 heures, ou tout de suite
+depuis **Réglages → Mise à jour → Vérifier**.
+
 ## 🧠 Le cerveau
 
 Un seul module (`js/brain.js`) décide de tout, à chaque réveil, sans hasard :

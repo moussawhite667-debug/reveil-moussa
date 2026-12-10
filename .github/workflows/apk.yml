@@ -1,9 +1,12 @@
 name: APK Android
 
-# Construit automatiquement l'APK du Réveil Moussa à chaque étiquette de version
-# (ou manuellement depuis l'onglet « Actions »). L'APK n'a pas besoin d'être
-# signé pour être installé : Gradle le signe avec la clé de debug, ce qui suffit
-# pour « installer depuis une source inconnue » sur ton téléphone.
+# Construit l'APK à chaque étiquette, et alimente le canal de mise à jour.
+#
+# Deux fichiers stables, toujours au même endroit, jamais renommés :
+#   latest.json      → la version disponible (lue par l'app installée)
+#   reveil-moussa.apk → le fichier à installer par-dessus l'ancien
+# C'est ce qui permet à l'app déjà installée de se mettre à jour toute seule,
+# sans désinstallation.
 
 on:
   push:
@@ -22,6 +25,8 @@ jobs:
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Installer Java 17
         uses: actions/setup-java@v4
@@ -46,47 +51,145 @@ jobs:
       - name: Construire la page embarquée (zéro module)
         run: python3 tools/build_android_www.py
 
+      - name: Vérifier que la page n'est pas inerte
+        run: python3 tools/test_android_www.py
+
+      # La clé de signature est fixe et vit dans les secrets du dépôt.
+      # Sans elle, chaque compilation signerait avec une clé neuve et Android
+      # refuserait la mise à jour par-dessus l'application installée.
+      - name: Restaurer la clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::Aucune clé de signature : l'APK ne pourra pas se mettre à jour en place."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/keys"
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/keys/moussa.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/keys/moussa.jks" >> "$GITHUB_ENV"
+
       - name: Mettre en place Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
 
-      - name: Compiler (debug)
+      # versionCode = numéro de build, qui ne fait que monter : c'est la
+      # condition pour qu'Android accepte la mise à jour.
+      - name: Compiler (release signée)
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace
-
-      - name: Renommer l'APK
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
-          mkdir -p out
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
-             "out/reveil-moussa-${GITHUB_REF_NAME}.apk"
+          VC=$(git rev-list --count HEAD)
+          VN=$(grep -o "VERSION = '[0-9.]*'" ../js/app.js | grep -o "[0-9][0-9.]*" | head -1)
+          echo "versionCode=$VC versionName=$VN"
+          gradle assembleRelease --no-daemon --stacktrace -Pvc="$VC" -Pvn="$VN"
 
-      - name: Publier l'APK dans l'artefact
+      - name: Préparer les fichiers du canal de mise à jour
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -e
+          mkdir -p out
+          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
+          echo "APK : $APK"
+          cp "$APK" out/reveil-moussa.apk
+          VC=$(git rev-list --count HEAD)
+          VN=$(grep -o "VERSION = '[0-9.]*'" js/app.js | grep -o "[0-9][0-9.]*" | head -1)
+          SIZE=$(stat -c%s out/reveil-moussa.apk)
+          SHA=$(sha256sum out/reveil-moussa.apk | cut -d' ' -f1)
+          TAG_SAFE="${TAG:-v0.0.0}"
+          python3 - "$VC" "$VN" "$SIZE" "$SHA" "$TAG_SAFE" <<'PY'
+          import json, sys, datetime, pathlib
+          vc, vn, size, sha, tag = sys.argv[1:6]
+          data = {
+              "versionCode": int(vc),
+              "versionName": vn,
+              "tag": tag,
+              "size": int(size),
+              "sha256": sha,
+              "apk": "https://github.com/moussawhite667-debug/reveil-moussa/releases/download/latest/reveil-moussa.apk",
+              "notes": "Corrections et nouveautés — voir l'historique du dépôt.",
+              "publishedAt": datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+          }
+          pathlib.Path("out/latest.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+          print(json.dumps(data, indent=2))
+          PY
+
+      - name: Publier l'artefact
         uses: actions/upload-artifact@v4
         with:
           name: reveil-moussa-apk
-          path: out/*.apk
+          path: out/*
           retention-days: 90
 
-      - name: Joindre l'APK à la release (si étiquette)
+      # Le canal « latest » : une release permanente dont les fichiers sont
+      # écrasés à chaque version. L'URL ne change jamais, donc l'app installée
+      # sait toujours où se trouve sa mise à jour.
+      - name: Mettre à jour le canal de mise à jour
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -e
+          # la release « latest » existe-t-elle déjà ?
+          REL_ID=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/tags/latest" \
+            | python3 -c "import json,sys; print(json.load(sys.stdin).get('id',''))" 2>/dev/null || true)
+
+          if [ -z "$REL_ID" ]; then
+            BODY='{"tag_name":"latest","name":"Dernière version (mise à jour automatique)","body":"Canal de mise à jour. Le fichier reveil-moussa.apk ici est toujours la dernière version.","draft":false,"prerelease":false}'
+            REL_ID=$(curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -d "$BODY" \
+              "https://api.github.com/repos/${{ github.repository }}/releases" \
+              | python3 -c "import json,sys; print(json.load(sys.stdin).get('id',''))")
+            echo "release latest créée : $REL_ID"
+          fi
+
+          # on remplace les fichiers existants (même nom, même URL)
+          for f in reveil-moussa.apk latest.json; do
+            OLD=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/releases/$REL_ID/assets" \
+              | python3 -c "import json,sys; [print(a['id']) for a in json.load(sys.stdin) if a['name']=='$f']" 2>/dev/null || true)
+            if [ -n "$OLD" ]; then
+              curl -s -X DELETE -H "Authorization: Bearer $GH_TOKEN" \
+                "https://api.github.com/repos/${{ github.repository }}/releases/assets/$OLD" > /dev/null || true
+            fi
+            MIME="application/vnd.android.package-archive"
+            [ "$f" = "latest.json" ] && MIME="application/json"
+            curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: $MIME" \
+              --data-binary "@out/$f" \
+              "https://uploads.github.com/repos/${{ github.repository }}/releases/$REL_ID/assets?name=$f" \
+              | python3 -c "import json,sys; d=json.load(sys.stdin); print('  $f →', d.get('state', d.get('message','?')))"
+          done
+
+      - name: Joindre l'APK versionné à la release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: out/*.apk
+          files: out/reveil-moussa.apk
           name: Réveil Moussa ${{ github.ref_name }}
           body: |
             ## Réveil Moussa ${{ github.ref_name }}
 
-            L'alarme qui ne te lâche pas. 18 catégories de défis, 5 niveaux de
-            difficulté (Facile → Impossible), 12 défis max, chrono et pénalités.
+            L'alarme qui ne te lâche pas. 18 catégories de défis, 5 niveaux,
+            un cerveau qui adapte la difficulté, et les tâches du matin
+            vérifiées par photo.
 
-            ### Installation
-            1. Télécharge `reveil-moussa-${{ github.ref_name }}.apk`
+            ### Mise à jour
+            Si l'app est déjà installée, elle te proposera cette version
+            elle-même : **aucune désinstallation, rien à perdre**.
+
+            ### Première installation
+            1. Télécharge `reveil-moussa.apk`
             2. Sur Android : « Installer depuis une source inconnue »
-            3. Au premier lancement, autorise les **alarmes exactes** et
-               **désactive l'optimisation de batterie** pour que l'alarme sonne
-               écran verrouillé.
+            3. Autorise les **alarmes exactes** et **désactive l'optimisation
+               de batterie** pour que l'alarme sonne écran verrouillé.
 
             Version web (PWA) : voir le README.
-          draft: false
-          prerelease: false

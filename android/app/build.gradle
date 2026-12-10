@@ -10,17 +10,38 @@ android {
         applicationId "com.moussa.reveil"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        // la CI passe -Pvc=<numéro de build> : la version ne fait que monter,
+        // condition pour qu'Android accepte une mise à jour par-dessus.
+        versionCode (project.findProperty('vc') ? project.property('vc').toInteger() : 1)
+        versionName (project.findProperty('vn') ?: "1.5.0")
+    }
+
+    // Signature fixe : sans elle, chaque compilation produit une clé différente
+    // et Android refuse d'installer la mise à jour par-dessus l'existante.
+    signingConfigs {
+        stable {
+            def ks = System.getenv("KEYSTORE_FILE")
+            if (ks != null && !ks.isEmpty() && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv("KEYSTORE_PASS")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASS")
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv("KEYSTORE_FILE") != null) {
+                signingConfig signingConfigs.stable
+            }
         }
         debug {
-            applicationIdSuffix ".debug"
+            if (System.getenv("KEYSTORE_FILE") != null) {
+                signingConfig signingConfigs.stable
+            }
         }
     }
 

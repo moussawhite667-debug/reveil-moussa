@@ -5,13 +5,14 @@ import * as Store from './store.js';
 import * as Sound from './sound.js';
 import * as Voice from './voice.js';
 import * as Brain from './brain.js';
+import * as Update from './update.js';
 import * as Ch from './challenges.js';
 import * as Notify from './notify.js';
 import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -64,6 +65,9 @@ async function boot() {
 
   // service worker
   registerSW();
+
+  // une nouvelle version est-elle disponible ?
+  checkUpdate(false);
 
   // audio débloqué au premier contact
   const prime = async () => {
@@ -562,6 +566,10 @@ function renderSettings() {
   $('#s-volume').value = st.settings.volume;
   $('#s-sass').checked = st.settings.sass;
   $('#s-proof').checked = st.settings.proof !== false;
+  try {
+    const uv = $('#s-upd-version');
+    if (uv) uv.textContent = 'v' + VERSION + (Update.isNative() ? ' (APK)' : ' (web)');
+  } catch (e) {}
   $('#s-mic').checked = st.settings.listenMic;
   $('#s-keepawake').checked = st.settings.keepAwake;
   $('#s-strict').checked = st.settings.strictMode;
@@ -603,6 +611,8 @@ function bindSettings() {
   };
   $('#s-sass').onchange = e => { Store.get().settings.sass = e.target.checked; Store.save(); };
   $('#s-proof').onchange = e => { Store.get().settings.proof = e.target.checked; Store.save(); };
+  const updBtn = $('#s-update');
+  if (updBtn) updBtn.onclick = () => checkUpdate(true);
   $('#s-mic').onchange = e => { Store.get().settings.listenMic = e.target.checked; Store.save(); };
   $('#s-keepawake').onchange = e => {
     Store.get().settings.keepAwake = e.target.checked; Store.save();
@@ -738,14 +748,52 @@ function renderEnv() {
 }
 
 /* ===========================================================
+   MISE À JOUR AUTOMATIQUE
+   =========================================================== */
+// exposé pour les tests et pour un déclenchement depuis l'extérieur
+export function checkForUpdates(manual) { return checkUpdate(!!manual); }
+export function pendingVersion() { return pendingUpdate; }
+async function checkUpdate(manual) {
+  if (!Update.due(12) && !manual) return;
+  if (manual) toast('Recherche d\'une mise à jour…', 1600);
+  let info = null;
+  try { info = await Update.check(); } catch (e) { info = null; }
+
+  if (!info) {
+    if (manual) toast('Impossible de joindre le canal de mise à jour.');
+    return;
+  }
+  if (!info.newer) {
+    if (manual) toast('Tu as déjà la dernière version (' + info.current + ').');
+    pendingUpdate = null;
+    updateBanners();
+    return;
+  }
+  pendingUpdate = info;
+  updateBanners();
+  if (manual) toast('Version ' + (info.versionName || '') + ' disponible.');
+}
+
+/* ===========================================================
    BANDEAUX D'ÉTAT
    =========================================================== */
+let pendingUpdate = null;
+
 function updateBanners() {
-  if (!bootPrivileges) return;
+  // pas de garde ici : un bandeau doit pouvoir apparaître après le démarrage
+  // (mise à jour détectée plus tard, autorisation accordée en cours de route)
   const box = $('#banners');
   if (!box) return;
   const st = Store.get();
   const out = [];
+  // une nouvelle version prête à installer : c'est le premier message à voir
+  if (pendingUpdate && Update.wanted(pendingUpdate)) {
+    out.push('<div class="banner update"><div class="ic">⬆️</div><div><b>Version ' +
+      escapeHtml(pendingUpdate.versionName || '') + ' disponible</b><br>' +
+      'Mise à jour sans réinstaller : tes réveils et tes statistiques restent.' +
+      '</div><button class="btn small" id="banner-update">Mettre à jour</button>' +
+      '<button class="btn small ghost" id="banner-skip">Plus tard</button></div>');
+  }
   if (!Notify.isStandalone() && !deferredInstall) {
     out.push('<div class="banner warn"><div class="ic">📲</div><div><b>Installe l\'app</b><br>' +
       (Notify.isIOS() ? 'Safari → Partager → « Sur l\'écran d\'accueil ».' : 'Menu ⋮ → « Installer l\'application ».') +
@@ -766,6 +814,20 @@ function updateBanners() {
       'Active un réveil pour que Moussa puisse te sortir du lit.</div></div>');
   }
   box.innerHTML = out.join('');
+  const bu = $('#banner-update');
+  if (bu) bu.onclick = async () => {
+    bu.textContent = 'Téléchargement…';
+    bu.disabled = true;
+    const r = await Update.install(pendingUpdate);
+    toast(r.message, 4200);
+    if (!r.ok) { bu.textContent = 'Mettre à jour'; bu.disabled = false; }
+  };
+  const bs = $('#banner-skip');
+  if (bs) bs.onclick = () => {
+    Update.skip(pendingUpdate && pendingUpdate.versionName);
+    pendingUpdate = null;
+    updateBanners();
+  };
   const bn = $('#banner-notif');
   if (bn) bn.onclick = async () => {
     await Notify.requestPermission();
@@ -1012,5 +1074,7 @@ window.MOUSSA = {
   stop: () => Ring.stopIfOpen(),
   ring: Ring,
   store: Store,
+  checkUpdates: (manual) => checkUpdate(!!manual),
+  pending: () => pendingUpdate,
   challenges: Ch
 };
