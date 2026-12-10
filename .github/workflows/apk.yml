@@ -17,7 +17,7 @@ jobs:
   apk:
     name: Compiler l'APK
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
 
     steps:
       - name: Récupérer le code
@@ -29,13 +29,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Installer le SDK Android
-        uses: android-actions/setup-android@v3
-
-      - name: Accepter les licences SDK
+      # Le runner GitHub arrive avec le SDK Android préinstallé (ANDROID_HOME).
+      # On n'utilise donc pas setup-android, qui casse sur les images récentes.
+      - name: Installer les paquets Android nécessaires
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          set -e
+          SDKMANAGER="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)"
+          echo "sdkmanager : $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Mettre en place Gradle
         uses: gradle/actions/setup-gradle@v3
@@ -50,7 +53,7 @@ jobs:
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/debug/app-debug.apk \
-             out/reveil-moussa-${{ github.ref_name }}.apk
+             "out/reveil-moussa-${GITHUB_REF_NAME}.apk"
 
       - name: Publier l'APK dans l'artefact
         uses: actions/upload-artifact@v4
