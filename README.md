@@ -14,6 +14,31 @@ Et un **projet Android natif** qui sonne écran éteint, application fermée.
 
 ---
 
+## 🧠 Le cerveau
+
+Un seul module (`js/brain.js`) décide de tout, à chaque réveil, sans hasard :
+
+| Décision | Fondée sur |
+|---|---|
+| **Difficulté** | ta difficulté choisie, ±2 crans selon tes matins récents |
+| **Nombre de défis** | la difficulté retenue, tes erreurs, tes reports |
+| **Ordre des défis** | on ne commence jamais par une tâche (il faut d'abord te réveiller) |
+| **Photo obligatoire** | la tâche elle-même, et ton réglage |
+| **Relâchement** | au-delà de 6 minutes ou 6 erreurs, il retire des défis |
+
+L'apprentissage repose sur deux mesures seulement, toutes deux automatiques :
+le **score du matin** (erreurs et reports, le report coûtant quatre fois plus
+cher qu'une erreur) et l'**heure de lever réelle**. Une moyenne pondérée donne
+plus de poids aux matins récents.
+
+Trois garde-fous : le niveau ne bouge que d'un cran par réveil, l'historique
+n'est pris en compte qu'à partir du troisième matin, et un dimanche n'est jamais
+traité comme un lundi.
+
+Moussa dit sa décision à voix haute (« Je te connais maintenant. On monte d'un
+cran. ») et l'écran **Activité** montre ce qu'il a appris : réussite, niveau
+visé, nombre de matins.
+
 ## 📷 Photo à l'appui
 
 Les tâches du matin ne se cochent plus d'un simple doigt : **19 d'entre elles

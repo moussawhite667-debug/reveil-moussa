@@ -4,13 +4,14 @@
 import * as Store from './store.js';
 import * as Sound from './sound.js';
 import * as Voice from './voice.js';
+import * as Brain from './brain.js';
 import * as Ch from './challenges.js';
 import * as Notify from './notify.js';
 import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -514,6 +515,18 @@ function renderCustom() {
    =========================================================== */
 function renderActivity() {
   const st = Store.get();
+  // ce que le cerveau a appris
+  try {
+    const b = Brain.summary(st);
+    const $b = s => document.querySelector(s);
+    $b('#br-label').textContent = b.label;
+    $b('#br-score').textContent = b.score == null ? '—' : b.score + ' %';
+    $b('#br-level').textContent = st.alarms && st.alarms[0]
+      ? Brain.level(st.alarms[0], st).level + '/5' : '—';
+    $b('#br-mornings').textContent = b.mornings;
+    $b('#br-bar').style.width = (b.score == null ? 0 : b.score) + '%';
+  } catch (e) {}
+
   $('#st-streak').textContent = st.stats.streak;
   $('#st-best').textContent = st.stats.bestStreak;
   $('#st-wake').textContent = st.stats.totalWakeups;

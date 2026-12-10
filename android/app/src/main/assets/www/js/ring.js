@@ -7,6 +7,7 @@ import * as Voice from './voice.js';
 import * as Ch from './challenges.js';
 import * as Notify from './notify.js';
 import * as Proof from './proof.js';
+import * as Brain from './brain.js';
 
 const $ = s => document.querySelector(s);
 
@@ -57,9 +58,11 @@ export async function start(alarm, cb) {
   onFinished = cb || null;
   if (S) end(false);
 
-  const list = Ch.build(alarm, st);
+  // le cerveau décide : niveau, nombre de défis, ordre, preuves
+  const P = Brain.plan(alarm, st);
+  const list = P.list;
   S = {
-    alarm, list, index: 0, snoozes: 0, startedAt: Date.now(),
+    alarm, list, index: 0, plan: P, snoozes: 0, startedAt: Date.now(),
     volume: st.settings.volume, resolved: 0, errors: 0,
     diff: alarm.difficulty || 2,
     strict: !!st.settings.strictMode || alarm.snoozeMax === 0,
@@ -67,6 +70,7 @@ export async function start(alarm, cb) {
     currentStart: 0, locked: false
   };
 
+  S.note = Brain.announce(P);
   el.ring.classList.add('on');
   document.body.classList.add('no-scroll');
   el.label.textContent = (alarm.label || 'RÉVEIL').toUpperCase();
@@ -100,13 +104,22 @@ export async function start(alarm, cb) {
 
   Sound.gong();
   const intro = Ch.pick(Store.LINES.wake).replace('Moussa', name());
+  // le cerveau explique sa décision : « je te connais maintenant, on monte d'un cran »
+  const note = S && S.note;
   el.q.textContent = intro;
   setTimeout(() => {
     if (!S) return;
     Voice.say(intro, { voice: alarm.voice, settings: st.settings, duck: false });
   }, 850);
+  if (note) {
+    setTimeout(() => {
+      if (!S) return;
+      el.hint.textContent = note;
+      Voice.say(note, { voice: alarm.voice, settings: st.settings, duck: false });
+    }, 3200);
+  }
 
-  setTimeout(() => { if (S) showChallenge(); }, 2600);
+  setTimeout(() => { if (S) showChallenge(); }, note ? 5200 : 2600);
 }
 
 function renderProgress() {
@@ -228,6 +241,7 @@ function addPenalty() {
 /* ---------- validation ---------- */
 function good() {
   if (!S || S.locked) return;
+  easeIfNeeded();
   S.locked = true;
   stopCountdown();
   Sound.ui.ok(); vibrate(45);
@@ -243,6 +257,23 @@ function good() {
   }, 290);
 }
 
+/** le cerveau retire des défis quand le réveil s'éternise */
+function easeIfNeeded() {
+  if (!S) return;
+  const e = Brain.shouldEase(S);
+  if (!e.ease) return;
+  const drop = Math.min(e.drop, Math.max(0, S.list.length - S.index - 1));
+  if (drop > 0) {
+    S.list.splice(S.list.length - drop, drop);
+    S.eased = e.why;
+    try { renderProgress(); } catch (err) {}
+    try {
+      el.status.textContent = 'Défi ' + Math.min(S.index + 1, S.list.length) +
+        ' sur ' + S.list.length + ' — ' + e.why;
+    } catch (err) {}
+  }
+}
+
 function bad(msg, keepAnswer) {
   if (!S) return;
   S.errors++;
@@ -250,6 +281,8 @@ function bad(msg, keepAnswer) {
   el.bubble.classList.add('shake');
   setTimeout(() => el.bubble.classList.remove('shake'), 360);
   const st = Store.get();
+  // on retient la catégorie qui pose problème : c'est la matière du cerveau
+  if (S.list[S.index] && S.list[S.index].category) S.missed = S.list[S.index].category;
   const line = withSass(msg || Ch.pick(Store.LINES.wrong));
   el.hint.textContent = line;
   Voice.say(line, { voice: S.alarm.voice, settings: st.settings });
@@ -709,7 +742,11 @@ function finish() {
   st.stats.last = now.toISOString();
   st.stats.history.unshift({
     t: now.toISOString(), label: S.alarm.label || 'Réveil',
-    challenges: S.list.length, snoozes: S.snoozes, errors: S.errors
+    challenges: S.list.length, snoozes: S.snoozes, errors: S.errors,
+    level: S.plan ? S.plan.level : (S.alarm.difficulty || 2),
+    cats: S.missed ? [S.missed] : [],
+    eased: !!S.eased,
+    secs: Math.round((Date.now() - S.startedAt) / 1000)
   });
   st.stats.history = st.stats.history.slice(0, 60);
   Store.save();
