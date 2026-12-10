@@ -2,7 +2,6 @@ package com.moussa.reveil;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
-import android.app.AlarmClockInfo;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -35,7 +34,7 @@ public class AlarmScheduler {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when.getTimeInMillis(), pi);
             AlarmStore.setFlag(ctx, "exact_missing", "1");
         } else {
-            setWakeAlarm(am, when.getTimeInMillis(), pi, a.label);
+            setWakeAlarm(ctx, am, when.getTimeInMillis(), pi, a.label);
             AlarmStore.setFlag(ctx, "exact_missing", "0");
         }
     }
@@ -47,12 +46,12 @@ public class AlarmScheduler {
      * les vraies applications de réveil — et c'est exact par définition, donc
      * elle ne dépend pas de la permission SCHEDULE_EXACT_ALARM.
      */
-    private static void setWakeAlarm(AlarmManager am, long when, PendingIntent pi, String label) {
+    private static void setWakeAlarm(Context ctx, AlarmManager am, long when, PendingIntent pi, String label) {
         try {
-            PendingIntent show = PendingIntent.getActivity(am.getContext(), 9000,
-                    new Intent(am.getContext(), MainActivity.class),
+            PendingIntent show = PendingIntent.getActivity(ctx, 9000,
+                    new Intent(ctx, MainActivity.class),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            am.setAlarmClock(new AlarmClockInfo(when, show), pi);
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(when, show), pi);
         } catch (Exception e) {
             try {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
@@ -118,6 +117,6 @@ public class AlarmScheduler {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
         PendingIntent pi = PendingIntent.getBroadcast(ctx, a.requestCode() + 5000, i, flags);
-        setWakeAlarm(am, c.getTimeInMillis(), pi, a.label + " (rappel)");
+        setWakeAlarm(ctx, am, c.getTimeInMillis(), pi, a.label + " (rappel)");
     }
 }
