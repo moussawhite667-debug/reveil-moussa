@@ -385,3 +385,79 @@ export function svgParrot(mood, cls) {
   '<text class="b-spark" x="78" y="60" font-size="12">✦</text>' +
 '</svg>';
 }
+
+
+/* ==================================================================
+   LE PERROQUET DE PLEIN ÉCRAN
+   ------------------------------------------------------------------
+   L'autre perroquet (svgParrot) est un compagnon de poche : petit,
+   de profil. Celui-ci est cadré serré, face à toi, et il remplit
+   l'écran du défi : la crête dépasse, le bec t'arrive dessus, les
+   sourcils sont froncés. preserveAspectRatio="slice" fait le cadrage
+   comme une affiche — l'oiseau est coupé, pas rétréci.
+   ================================================================== */
+export function svgParrotFront(mood, cls) {
+  const m = MOODS[mood] ? mood : 'fache';
+  return '' +
+'<svg class="birdfront mood-' + m + (cls ? ' ' + cls : '') + '" viewBox="0 0 100 100" ' +
+  'preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + '<g transform="translate(0,8)">' +
+  // corps (il occupe le bas, coupé par le cadre)
+  '<g class="f-body">' +
+    '<path d="M6 104 C6 78 24 62 50 62 C76 62 94 78 94 104 Z" fill="#3fbf6f"/>' +
+    '<ellipse cx="50" cy="96" rx="22" ry="20" fill="#f4d35e" opacity=".92"/>' +
+    '<path d="M15 78 C24 96 30 104 34 110 L8 110 Z" fill="#2f9c58"/>' +
+    '<path d="M85 78 C76 96 70 104 66 110 L92 110 Z" fill="#2f9c58"/>' +
+  '</g>' +
+  // crête : trois plumes qui dépassent du cadre
+  '<g class="f-crest">' +
+    '<path d="M44 20 C40 6 42 -2 50 -6 C51 4 52 12 52 21 Z" fill="#f26b3a"/>' +
+    '<path d="M53 19 C56 4 62 -2 70 -4 C66 6 62 14 59 21 Z" fill="#e2522b"/>' +
+    '<path d="M39 22 C31 10 28 2 30 -4 C36 6 40 14 43 21 Z" fill="#f26b3a"/>' +
+  '</g>' +
+  // tête
+  '<g class="f-head">' +
+    '<circle cx="50" cy="46" r="38" fill="#46c878"/>' +
+    '<circle cx="50" cy="42" r="33" fill="#6ee79e"/>' +
+    // le masque clair autour des yeux
+    '<ellipse cx="50" cy="44" rx="29" ry="23" fill="#f7fff9" opacity=".95"/>' +
+    // sourcils froncés
+    '<g class="f-brows">' +
+      '<path d="M20 30 C30 22 44 24 49 32 C40 30 29 30 21 35 Z" fill="#183a26"/>' +
+      '<path d="M80 30 C70 22 56 24 51 32 C60 30 71 30 79 35 Z" fill="#183a26"/>' +
+    '</g>' +
+    // yeux
+    '<g class="f-eyes">' +
+      '<ellipse cx="36" cy="42.5" rx="9.2" ry="10.2" fill="#ffffff" stroke="#1b2b21" stroke-width="1.4"/>' +
+      '<ellipse cx="64" cy="42.5" rx="9.2" ry="10.2" fill="#ffffff" stroke="#1b2b21" stroke-width="1.4"/>' +
+      '<g class="f-pupils">' +
+        '<circle cx="37.5" cy="43.8" r="4.7" fill="#171a1f"/>' +
+        '<circle cx="62.5" cy="43.8" r="4.7" fill="#171a1f"/>' +
+        '<circle cx="39.2" cy="42" r="1.5" fill="#fff"/>' +
+        '<circle cx="64.2" cy="42" r="1.5" fill="#fff"/>' +
+      '</g>' +
+      '<g class="f-lids">' +
+        '<path d="M25.5 40 q10.5 -12 21 0 Z" fill="#6ee79e"/>' +
+        '<path d="M53.5 40 q10.5 -12 21 0 Z" fill="#6ee79e"/>' +
+      '</g>' +
+    '</g>' +
+    // bec : le dessus, puis la mâchoire qui claque
+    '<path class="f-beak-top" d="M50 50 C62 50 70 58 68 68 C62 64 55 62 50 62 C45 62 38 64 32 68 C30 58 38 50 50 50 Z" fill="#ffb02e"/>' +
+    '<path class="f-beak-top" d="M50 50 C56 50 60 53 62 57 C57 55 53 54 50 54 C47 54 43 55 38 57 C40 53 44 50 50 50 Z" fill="#ffc861"/>' +
+    '<g class="f-jaw">' +
+      '<path d="M33 68 C40 64 45 63 50 63 C55 63 60 64 67 68 C64 78 57 83 50 83 C43 83 36 78 33 68 Z" fill="#c9463a"/>' +
+      '<ellipse cx="50" cy="76" rx="10" ry="5" fill="#ff5b6e"/>' +
+    '</g>' +
+    // les caroncules rouges sous le bec
+    '<g class="f-wattle">' +
+      '<path d="M42 62 C39 70 40 76 44 78 C46 72 46 66 45 62 Z" fill="#e04b5a"/>' +
+      '<path d="M58 62 C61 70 60 76 56 78 C54 72 54 66 55 62 Z" fill="#e04b5a"/>' +
+    '</g>' +
+    // le grain de beauté de la joue
+    '<circle class="f-mole" cx="22" cy="56" r="2.6" fill="#2a2e35"/>' +
+  '</g>' +
+  '<text class="f-spark" x="84" y="24" font-size="9">✦</text>' +
+  '<text class="f-spark2" x="12" y="18" font-size="7">✦</text>' +
+  '<text class="f-z" x="78" y="30" font-size="11" font-weight="800" fill="#5f7ea8">z</text>' +
+  '</g>' +
+'</svg>';
+}

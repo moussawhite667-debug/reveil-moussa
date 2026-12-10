@@ -33,7 +33,13 @@ Le mécanisme de réveil est précis, et ce n'est pas l'humour :
 5. **Après l'échec, il commente** : « Il a pondu un œuf. », « Deux neurones, un
    seul réveillé. » — et ses moqueries sont enregistrées.
 
-**Il est en grand et il répond.** Pendant son défi, le perroquet occupe la
+**C'est une affiche.** Cadré serré, face à toi : la crête dépasse du cadre, les
+sourcils sont froncés, le bec t'arrive dessus et il claque quand il crie. La
+phrase du défi s'affiche en gros titre au-dessus de lui — plus de bulle de
+question, plus d'horloge : l'écran entier est le défi. On répète avec un seul
+gros bouton « RÉPÈTE ».
+
+**Il répond.** Pendant son défi, le perroquet occupe la
 place de l'horloge et la moitié de l'écran, sur son perchoir. On peut:
 
 - **le caresser** — il se calme deux secondes et demie, le temps de placer la phrase ;

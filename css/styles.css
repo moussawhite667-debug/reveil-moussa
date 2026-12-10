@@ -513,9 +513,9 @@ footer.legal{margin:24px 0 0;text-align:center;font-size:11px;color:var(--dim-2)
   text-align: center; font-size: 15px; font-weight: 700;
   color: #f2f4fa; margin: 0 0 4px; line-height: 1.35;
 }
-.parrotcount { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+.parrotcount { display: flex; gap: 8px; justify-content: center; margin: 12px 0 10px; }
 .parrotcount i {
-  width: 26px; height: 5px; border-radius: 999px;
+  width: 34px; height: 6px; border-radius: 999px;
   background: rgba(255,255,255,.13); transition: background .25s;
 }
 .parrotcount i.on { background: linear-gradient(90deg,#ffd166,#46d39a); }
@@ -616,3 +616,114 @@ footer.legal{margin:24px 0 0;text-align:center;font-size:11px;color:var(--dim-2)
 /* l'oiseau de l'horloge */
 .clockbird{width:min(30vw,112px);height:min(30vw,112px);display:inline-block}
 .clockbird .birdsvg{animation:birdBob 4s ease-in-out infinite}
+
+/* =========================================================
+   LE DÉFI-POSTER DU PERROQUET
+   ---------------------------------------------------------
+   Le modèle : l'oiseau cadré serré, la phrase en gros au-dessus,
+   le cri qui sort du bec. Pas de bulle de question, pas de
+   vignette : l'écran entier est l'affiche.
+   ========================================================= */
+#ring.parrot-open .ring-clock{display:none}
+/* l'affiche prend la place : l'avatar et les barres se rangent */
+#ring.parrot-open .avatar{display:none}
+#ring.parrot-open .avatar::after{display:none}
+#ring.parrot-open .progress{margin-top:4px}
+#ring.parrot-open .ring-status{font-size:11px}
+#ring-clock.no-clock{display:none}
+
+/* la phrase EST le titre : gros, serré, comme sur le modèle */
+.bubble.parrot-mode{
+  background:transparent;border:0;padding:0;margin:0 0 8px;box-shadow:none;
+}
+.bubble.parrot-mode .who{display:none}
+.bubble.parrot-mode .q{
+  font-size:clamp(21px,6.2vw,30px);font-weight:900;line-height:1.12;
+  letter-spacing:-.03em;color:#fff;text-align:center;
+  text-shadow:0 3px 16px rgba(0,0,0,.75), 0 0 30px rgba(255,209,102,.18);
+}
+.bubble.parrot-mode .hint{text-align:center;margin-top:6px;color:#ffd166;font-weight:700}
+
+/* l'oiseau : il remplit l'arène, il est coupé par le cadre (slice) */
+.parrotstage{
+  position:relative;
+  height:min(52vh,380px);
+  min-height:250px;
+  margin:0 0 10px;
+  border-radius:20px;
+  overflow:hidden;
+  border:1px solid rgba(255,196,64,.26);
+  background:
+    radial-gradient(120% 80% at 50% 100%, rgba(255,209,102,.18), transparent 60%),
+    linear-gradient(180deg,#151a28 0%, #0b0e16 100%);
+  box-shadow:inset 0 -40px 60px rgba(0,0,0,.6);
+}
+.stagebird{position:absolute;inset:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stagebird svg{width:100%;height:100%;display:block}
+.stagebird.flap .birdfront{animation:stageFlap .38s ease-in-out}
+@keyframes stageFlap{
+  0%{transform:scale(1)}30%{transform:scale(1.05) rotate(-1.2deg)}
+  65%{transform:scale(1.02) rotate(1deg)}100%{transform:scale(1)}
+}
+/* le cri sort du bec, en bas, avec un fond qui le détache */
+.stagecry{
+  position:absolute;left:8px;right:8px;bottom:8px;
+  text-align:center;font-size:16px;font-weight:900;line-height:1.2;
+  color:#ffe9a8;letter-spacing:-.01em;
+  padding:8px 10px;border-radius:12px;
+  background:linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.62) 45%);
+  text-shadow:0 2px 12px rgba(0,0,0,.95), 0 0 18px rgba(255,196,64,.5);
+  min-height:20px;
+}
+.stagecry.pop{animation:cryPop .32s cubic-bezier(.2,.9,.2,1)}
+
+/* le gros bouton du bas : on répète, ce n'est pas un champ de saisie */
+.talkbtn{
+  width:100%;margin-top:2px;padding:20px 16px;border-radius:20px;
+  font-size:19px;font-weight:900;letter-spacing:.02em;color:#12160f;cursor:pointer;
+  background:linear-gradient(180deg,#ffd166,#f5a742);
+  border:0;box-shadow:0 10px 26px rgba(245,167,66,.32), inset 0 1px 0 rgba(255,255,255,.5);
+  -webkit-tap-highlight-color:transparent;
+}
+.talkbtn:active{transform:scale(.985)}
+.talkbtn:disabled{opacity:.5;box-shadow:none}
+.talkbtn.listening{
+  background:linear-gradient(180deg,#ff6b81,#ff2e54);color:#fff;
+  animation:listenPulse 1.1s ease-in-out infinite;
+}
+@keyframes listenPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,46,84,.45)}50%{box-shadow:0 0 0 14px rgba(255,46,84,0)}}
+.linkbtn{
+  width:100%;margin-top:8px;padding:12px;border-radius:14px;
+  background:none;border:1px dashed rgba(255,255,255,.18);
+  color:#9aa3b8;font-size:13px;font-weight:700;cursor:pointer;
+}
+.linkbtn:active{background:rgba(255,255,255,.06)}
+
+/* ---------- l'affiche : humeurs sur le perroquet de face ---------- */
+.birdfront .f-jaw{transform-origin:50px 63px}
+.birdfront .f-lids{opacity:0}
+.birdfront .f-spark,.birdfront .f-spark2,.birdfront .f-z{opacity:0}
+.birdfront.talk .f-jaw{animation:frontJaw .22s ease-in-out 5 alternate}
+@keyframes frontJaw{from{transform:rotate(0)}to{transform:rotate(7deg)}}
+.birdfront .f-pupils{animation:frontLook 6s ease-in-out infinite}
+@keyframes frontLook{
+  0%,44%,100%{transform:translate(0,0)}
+  52%,62%{transform:translate(-2.2px,0.6px)}
+  70%,86%{transform:translate(2px,0.4px)}
+}
+.birdfront .f-lids{animation:frontBlink 5.4s infinite}
+@keyframes frontBlink{0%,93%,100%{transform:scaleY(0)}96%{transform:scaleY(1)}}
+.birdfront.mood-fache .f-brows{transform:translateY(2.5px);transform-origin:50px 32px}
+.birdfront.mood-fache .f-crest{transform:scale(1.06) translateY(-2px);transform-origin:50px 20px}
+.birdfront.mood-excite .f-crest{transform:translateY(-3px) scale(1.1);transform-origin:50px 20px}
+.birdfront.mood-excite .f-spark{opacity:1;animation:birdPulse 1.1s infinite}
+.birdfront.mood-excite .f-spark2{opacity:1;animation:birdPulse 1.5s infinite}
+.birdfront.mood-vaniteux .f-brows{transform:translateY(-3px) rotate(-3deg);transform-origin:50px 32px}
+.birdfront.mood-vaniteux .f-spark{opacity:1;animation:birdPulse 2s infinite}
+.birdfront.mood-jaloux .f-brows{transform:translateY(-1px) rotate(-5deg);transform-origin:50px 32px}
+.birdfront.mood-blase .f-lids{opacity:.65;transform:translateY(3.5px)}
+.birdfront.mood-blase .f-brows{transform:translateY(1px) rotate(3deg);transform-origin:50px 32px}
+.birdfront.mood-endormi .f-pupils{opacity:0}
+.birdfront.mood-endormi .f-lids{opacity:1;transform:translateY(4px) scaleY(1.5)}
+.birdfront.mood-endormi .f-z{opacity:1;animation:birdPulse 2.6s infinite}
+.birdfront.mood-endormi .f-crest{transform:rotate(10deg) translateY(2px);transform-origin:50px 20px}

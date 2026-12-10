@@ -14,7 +14,7 @@ import * as Ring from './ring.js';
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 
 let deferredInstall = null;
 let tickHandle = null;

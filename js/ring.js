@@ -58,10 +58,13 @@ function setClock(label) {
   const hh = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   const sub = String(label || 'RÉVEIL').toUpperCase();
   const bird = !!(S && S.list[S.index] && S.list[S.index].type === 'parrot') && Bird.enabled(Store.get());
-  el.clock.classList.toggle('is-bird', bird);
-  if (bird) {
-    // le perroquet remplace l'horloge : plus d'heure à surveiller, juste lui
+  const poster = !!(S && S.parrotStage);
+  el.clock.classList.toggle('no-clock', poster);
+  el.clock.classList.toggle('is-bird', bird && !poster);
+  if (bird && !poster) {
     el.clock.innerHTML = '<span class="clockbird">' + Bird.svgParrot(Bird.moodOf(Bird.state())) + '</span>';
+  } else if (bird && poster) {
+    el.clock.innerHTML = '';       // l'affiche se suffit à elle-même
   } else {
     el.clock.innerHTML = hh + '<small>' + escapeHtml(sub) + '</small>';
   }
@@ -146,6 +149,11 @@ function renderProgress() {
 function showChallenge() {
   if (!S) return;
   const ch = S.list[S.index];
+  if (!ch || ch.type !== 'parrot') {
+    S.parrotStage = false;
+    try { el.ring.classList.remove('parrot-open'); } catch (e) {}
+    el.bubble.classList.remove('parrot-mode');
+  }
   if (!ch) return finish();
   S.currentStart = Date.now();
   S.locked = false;
@@ -155,7 +163,7 @@ function showChallenge() {
   el.bubble.classList.remove('shake');
   el.hint.textContent = ch.hint || '';
   el.zone.innerHTML = '';
-  el.q.textContent = ch.type === 'task'
+  if (ch.type !== 'parrot') el.q.textContent = ch.type === 'task'
     ? (ch.proof ? 'Photo à l\'appui : montre que c\'est fait.' : 'Coche ce que tu as vraiment fait.')
     : (ch.maskedQ || ch.q);
 
@@ -639,30 +647,32 @@ function uiParrot(ch) {
   let rec = null;
   let listening = false;
   let calmUntil = 0;        // caresse = quelques secondes de répit
-  let calmTimer = null;
 
   const p0 = Bird.state();
   const mood0 = Bird.moodOf(p0);
 
+  // Le défi devient une affiche : il n'y a plus de bulle de question en
+  // haut, la phrase EST le titre, et l'oiseau remplit l'écran.
+  S.parrotStage = true;
+  el.ring.classList.add('parrot-open');
+  el.bubble.classList.add('parrot-mode');
+  el.q.innerHTML = '« ' + escapeHtml(ch.phrase) + ' »';
+  el.hint.textContent = target > 1 ? 'Dis-le ' + target + ' fois, à voix haute, malgré lui.' : 'Dis-le à voix haute. Malgré lui.';
+
   el.zone.innerHTML =
-    '<div class="aviary" id="parrot-stage">' +
-      '<div class="aviary-sky"></div>' +
-      '<div class="aviary-perch"></div>' +
+    '<div class="parrotstage" id="parrot-stage">' +
+      '<div class="stagebird" id="parrot-bird">' + Bird.svgParrotFront(mood0) + '</div>' +
+      '<div class="stagecry" id="parrot-cry">…</div>' +
       '<div class="moodtag" id="parrot-mood">' + Bird.face(mood0) + ' ' + Bird.MOODS[mood0].label + '</div>' +
-      '<button class="birdbig" id="parrot-bird" aria-label="Caresser le perroquet">' + Bird.svgParrot(mood0) + '</button>' +
-      '<div class="parrotcry" id="parrot-cry">…</div>' +
     '</div>' +
-    '<p class="parrotsay" id="parrot-phrase">« ' + escapeHtml(ch.phrase) + ' »</p>' +
-    '<p class="small muted center" style="margin:2px 0 10px">Dis-le à voix haute, <b>malgré lui</b>. Touche-le pour le faire taire un instant.</p>' +
     '<div class="birdrow">' +
       '<button class="birdbtn" id="parrot-pet">🤲 Caresser</button>' +
       '<button class="birdbtn" id="parrot-feed">🌰 Nourrir</button>' +
       '<button class="birdbtn tease" id="parrot-tease">👉 Asticoter</button>' +
     '</div>' +
-    '<button class="tapzone" id="parrot-mic">🎙 ' + (target > 1 ? 'DIS-LE (' + target + ' fois)' : 'DIS-LE') +
-      '<br><span style="font-size:13px;font-weight:600;opacity:.7">Appuie puis parle</span></button>' +
     '<div class="parrotcount" id="parrot-count"></div>' +
-    '<button class="btn" id="parrot-manual" style="margin-top:8px">Je l\'ai dit — valider</button>';
+    '<button class="talkbtn" id="parrot-mic">🎙 ' + (target > 1 ? 'RÉPÈTE (' + target + ' fois)' : 'RÉPÈTE') + '</button>' +
+    '<button class="linkbtn" id="parrot-manual">Je l\'ai dit — valider</button>';
 
   const cry = $('#parrot-cry');
   const birdEl = $('#parrot-bird');
@@ -679,36 +689,29 @@ function uiParrot(ch) {
   drawCount();
 
   const setMood = (m, label) => {
-    const f = Bird.face(m);
-    try { birdEl.innerHTML = Bird.svgParrot(m); } catch (e) { birdEl.textContent = f; }
-    try { const cb = el.clock && el.clock.querySelector('.clockbird'); if (cb) cb.textContent = f; } catch (e) {}
-    moodEl.textContent = f + ' ' + (label || Bird.MOODS[m].label);
+    birdEl.innerHTML = Bird.svgParrotFront(m);
+    moodEl.textContent = Bird.face(m) + ' ' + (label || Bird.MOODS[m].label);
     moodEl.classList.remove('bump');
     void moodEl.offsetWidth;
     moodEl.classList.add('bump');
+    try { setClock(S && S.alarm && S.alarm.label); } catch (e) {}
   };
 
   const flap = () => {
     birdEl.classList.remove('flap');
     void birdEl.offsetWidth;
     birdEl.classList.add('flap');
-    try { setClock(S && S.alarm && S.alarm.label); } catch (e) {}
   };
 
   const pop = (line, pitch) => {
     cry.textContent = line;
-    try {
-      const sv = birdEl.querySelector('svg');
-      if (sv) {
-        sv.classList.remove('talk');
-        void sv.getBoundingClientRect();
-        sv.classList.add('talk');
-        setTimeout(() => sv.classList.remove('talk'), 1100);
-      }
-    } catch (e) {}
     cry.classList.remove('pop');
     void cry.offsetWidth;
     cry.classList.add('pop');
+    try {
+      const sv = birdEl.querySelector('svg');
+      if (sv) { sv.classList.remove('talk'); void sv.getBoundingClientRect(); sv.classList.add('talk'); }
+    } catch (e) {}
     try {
       Voice.say(line, {
         voice: 'normal',
@@ -801,8 +804,7 @@ function uiParrot(ch) {
       calmUntil = 0;
       if (ch.parrot) restartYelling(Math.max(700, Math.round(ch.gap * 0.55)));
       setTimeout(() => {
-        if (!S) return;
-        if (S.list[S.index] !== ch) return;
+        if (!S || S.list[S.index] !== ch) return;
         pop('Et voilà. Maintenant il crie plus vite. Bravo.');
       }, 1500);
     }
@@ -815,12 +817,10 @@ function uiParrot(ch) {
   birdEl.onclick = () => interact('pet');
   birdEl.oncontextmenu = e => { e.preventDefault(); interact('tease'); };
 
-  if (calmTimer) clearInterval(calmTimer);
-
   // --- la reconnaissance vocale, si l'appareil en a une ---
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    mic.onclick = () => { cry.textContent = 'Pas de micro ici : valide à la main.'; };
+    mic.onclick = () => { cry.textContent = 'Pas de micro ici : valide en dessous.'; };
     manual.onclick = () => success();   // repli honnête : pas de punition sans micro
     return;
   }
@@ -834,33 +834,33 @@ function uiParrot(ch) {
     rec.maxAlternatives = 4;
     listening = true;
     mic.classList.add('listening');
+    mic.textContent = '● J\'ÉCOUTE…';
     Sound.duck(6000);
-    // il se penche pour écouter : c'est le moment de parler
-    calmUntil = Date.now() + 5000;
+    calmUntil = Date.now() + 5000;      // il se penche pour écouter
 
     let done = false;
     const guard = setTimeout(() => {
       if (done) return;
       done = true; listening = false;
       mic.classList.remove('listening');
+      mic.textContent = '🎙 RÉPÈTE';
       fail('Je n\'ai rien entendu.');
     }, 7000);
 
     rec.onresult = e => {
       done = true; clearTimeout(guard);
       listening = false; mic.classList.remove('listening');
+      mic.textContent = '🎙 RÉPÈTE';
       const alts = [...e.results[0]].map(x => x.transcript);
       const best = alts.map(a => ({ a, s: Bird.scores(ch.phrase, a) })).sort((x, y) => y.s - x.s)[0];
       cry.textContent = '« ' + (best.a || '…') + ' »';
-      if (Bird.judge(ch.phrase, best.a, D)) {
-        success();
-      } else {
-        fail('Ce n\'est pas la phrase.');
-      }
+      if (Bird.judge(ch.phrase, best.a, D)) success();
+      else fail('Ce n\'est pas la phrase.');
     };
     rec.onerror = () => {
       done = true; clearTimeout(guard);
       listening = false; mic.classList.remove('listening');
+      mic.textContent = '🎙 RÉPÈTE';
       cry.textContent = 'Micro refusé : valide en dessous.';
     };
     try { rec.start(); } catch (e) { cry.textContent = 'Micro indisponible : valide en dessous.'; }
