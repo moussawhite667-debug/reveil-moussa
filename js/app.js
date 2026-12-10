@@ -1,5 +1,5 @@
 /* ===========================================================
-   app.js — Réveil Moussa : interface, planification, PWA
+   app.js — Réveil Gawa : interface, planification, PWA
    =========================================================== */
 import * as Store from './store.js';
 import * as Sound from './sound.js';
@@ -21,7 +21,7 @@ Dialog.setZingLevelSource(() => {
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.16.1';
+const VERSION = '1.17.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -56,7 +56,7 @@ async function boot() {
 
   await Promise.race([Voice.loadVoices(), new Promise(r => setTimeout(r, 700))]);
 
-  // la vraie voix de Moussa : clips enregistrés (voice/manifest.json)
+  // la vraie voix de Gawa : clips enregistrés (voice/manifest.json)
   try {
     const res = await fetch('voice/manifest.json', { cache: 'force-cache' });
     if (res.ok) Voice.setClipIndex(await res.json());
@@ -104,7 +104,7 @@ async function boot() {
     const s = Store.get();
     s.installed = true;
     Store.save();
-    toast('Réveil Moussa est installé. Bienvenue.');
+    toast('Réveil Gawa est installé. Bienvenue.');
     updateBanners(); renderEnv();
   });
 
@@ -187,7 +187,7 @@ function renderAlarms() {
   const box = $('#alarm-list');
   box.innerHTML = '';
   if (!st.alarms.length) {
-    box.innerHTML = '<div class="empty">Aucun réveil pour le moment.<br>Ajoute-en un pour que Moussa s\'occupe de toi.</div>';
+    box.innerHTML = '<div class="empty">Aucun réveil pour le moment.<br>Ajoute-en un pour que Gawa s\'occupe de toi.</div>';
   }
   st.alarms
     .slice()
@@ -689,7 +689,7 @@ function bindSettings() {
   $('#s-battery').onclick = () => modal(
     'Autoriser l\'app en arrière-plan',
     '<p class="small">Sur Android :<br>1. Ouvre les infos de l\'app (icône de l\'app appuyée longtemps)<br>' +
-    '2. Batterie → « Sans restriction »<br>3. Paramètres → Applications → Réveil Moussa → Autoriser l\'activité en arrière-plan.</p>' +
+    '2. Batterie → « Sans restriction »<br>3. Paramètres → Applications → Réveil Gawa → Autoriser l\'activité en arrière-plan.</p>' +
     '<p class="small">Sur iPhone, iOS limite fortement les applis web en arrière-plan : garde l\'app ouverte le matin.</p>'
   );
   $('#s-install').onclick = async () => {
@@ -918,7 +918,7 @@ function updateBanners() {
   const perm = Notify.permission();
   if (perm === 'default' && st.alarms.some(a => a.enabled)) {
     out.push('<div class="banner red"><div class="ic">🔔</div><div><b>Autorise les notifications</b><br>' +
-      'Sans elles, Moussa ne peut pas t\'appeler si l\'app est en arrière-plan.' +
+      'Sans elles, Gawa ne peut pas t\'appeler si l\'app est en arrière-plan.' +
       '</div><button class="btn small" id="banner-notif">Autoriser</button></div>');
   }
   if (perm === 'denied') {
@@ -927,7 +927,7 @@ function updateBanners() {
   }
   if (!st.alarms.some(a => a.enabled)) {
     out.push('<div class="banner"><div class="ic">😴</div><div><b>Aucun réveil actif</b><br>' +
-      'Active un réveil pour que Moussa puisse te sortir du lit.</div></div>');
+      'Active un réveil pour que Gawa puisse te sortir du lit.</div></div>');
   }
   box.innerHTML = out.join('');
   const bu = $('#banner-update');
@@ -990,7 +990,7 @@ async function tick() {
 async function fire(alarm) {
   await Sound.unlock();
   Sound.setVolume(Store.get().settings.volume);
-  Notify.show('Réveil Moussa — ' + (alarm.label || 'Debout'),
+  Notify.show('Réveil Gawa — ' + (alarm.label || 'Debout'),
     'Je suis là. Réponds si tu veux dormir en paix.', { tag: 'moussa-alarm' });
   Ring.start(alarm, () => { renderAll(); });
 }
@@ -1068,7 +1068,7 @@ function bindOnboarding() {
     await Sound.unlock();
     Sound.ui.ok();
     Voice.silence();
-  Voice.say('Voilà ma voix. Je suis Moussa, et je ne te lâcherai pas.', {
+  Voice.say('Voilà ma voix. Je suis Gawa, et je ne te lâcherai pas.', {
       voice: 'deep', settings: Store.get().settings, duck: false
     });
     $('#onb-sound').classList.add('ok');

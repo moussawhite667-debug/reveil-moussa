@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Réveil Moussa</title>
+<title>Réveil Gawa</title>
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0a0a0f" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f4f5f9" media="(prefers-color-scheme: light)">
 <meta name="color-scheme" content="dark light">
-<meta name="description" content="Réveil Moussa : l'alarme qui refuse de se couper tant que tu n'as pas relevé ses défis.">
+<meta name="description" content="Réveil Gawa : l'alarme qui refuse de se couper tant que tu n'as pas relevé ses défis.">
 
 <!-- iOS -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Réveil Moussa">
+<meta name="apple-mobile-web-app-title" content="Réveil Gawa">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="apple-touch-icon" sizes="152x152" href="./icons/icon-152.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
@@ -39,7 +39,7 @@
   <section class="screen" id="screen-alarms">
     <header class="row between" style="align-items:flex-start;margin-bottom:14px">
       <div>
-        <h1>Réveil <span class="brand">Moussa</span></h1>
+        <h1>Réveil <span class="brand">Gawa</span></h1>
         <div class="small muted" id="next-info">—</div>
       </div>
       <div class="row" style="gap:6px">
@@ -58,12 +58,12 @@
 
     <div class="card" style="margin-top:16px">
       <h2>Test immédiat</h2>
-      <p class="small muted" style="margin-bottom:12px">Pour voir comment Moussa te traite, sans attendre l'heure.</p>
+      <p class="small muted" style="margin-bottom:12px">Pour voir comment Gawa te traite, sans attendre l'heure.</p>
       <button class="btn primary" id="btn-test-alarm">Lancer l'alarme maintenant</button>
     </div>
 
     <footer class="legal">
-      Réveil Moussa <span id="ver">v1.0</span> · fonctionne hors-ligne<br>
+      Réveil Gawa <span id="ver">v1.0</span> · fonctionne hors-ligne<br>
       <span id="install-hint-inline"></span>
     </footer>
   </section>
@@ -87,7 +87,7 @@
     </div>
 
     <div class="card">
-      <h2>Les défis de Moussa</h2>
+      <h2>Les défis de Gawa</h2>
       <div class="chips" id="e-diff" style="margin-bottom:8px"></div>
       <p class="tiny" id="e-diff-hint" style="margin:0 0 14px;color:var(--dim)"></p>
       <label>Nombre de défis : <b id="e-count-label">3</b></label>
@@ -109,7 +109,7 @@
     <div class="card">
       <h2>Comportement</h2>
       <div class="setting">
-        <div class="txt"><b>Voix de Moussa</b><span>Grave et imposante, ou normale</span></div>
+        <div class="txt"><b>Voix de Gawa</b><span>Grave et imposante, ou normale</span></div>
         <select id="e-voice" style="width:132px;padding:10px">
           <option value="deep">Grave</option>
           <option value="normal">Normale</option>
@@ -150,7 +150,7 @@
   <!-- ================= DÉFIS ================= -->
   <section class="screen hidden" id="screen-challenges">
     <h1 style="margin-bottom:4px">Tes défis</h1>
-    <p class="small muted" style="margin-bottom:14px">Les défis de base sont déjà là. Ajoute les tiens : Moussa les utilisera au hasard.</p>
+    <p class="small muted" style="margin-bottom:14px">Les défis de base sont déjà là. Ajoute les tiens : Gawa les utilisera au hasard.</p>
 
     <div class="card">
       <h2>Créer un défi</h2>
@@ -193,7 +193,7 @@
       <div class="brainhead">
         <div class="brainic">🧠</div>
         <div>
-          <b>Ce que Moussa a appris</b>
+          <b>Ce que Gawa a appris</b>
           <p class="small muted" id="br-label" style="margin:2px 0 0">Premier réveil à venir.</p>
         </div>
       </div>
@@ -288,7 +288,7 @@
 
     <div class="card">
       <h2>Réveil en arrière-plan</h2>
-      <p class="small" style="margin-bottom:12px">Pour que Moussa puisse te réveiller même quand l'app n'est pas devant toi.</p>
+      <p class="small" style="margin-bottom:12px">Pour que Gawa puisse te réveiller même quand l'app n'est pas devant toi.</p>
       <div class="setting">
         <div class="txt"><b>Notifications</b><span id="notif-state">—</span></div>
         <button class="btn small" id="s-notify">Autoriser</button>
@@ -356,7 +356,7 @@
     </div>
 
     <footer class="legal">
-      Réveil Moussa — tes données restent sur ton téléphone.<br>
+      Réveil Gawa — tes données restent sur ton téléphone.<br>
       Aucun compte, aucun serveur, aucun pistage.
     </footer>
   </section>
@@ -388,10 +388,10 @@
 <!-- ================= ONBOARDING ================= -->
 <div id="onb">
   <div class="onb-in">
-    <img class="onb-logo" src="./icons/icon-192.png" alt="Réveil Moussa">
+    <img class="onb-logo" src="./icons/icon-192.png" alt="Réveil Gawa">
 
     <div class="onb-step on" data-step="0">
-      <div class="h1big">Réveil Moussa.<br><span class="brand">Il ne te lâche pas.</span></div>
+      <div class="h1big">Réveil Gawa.<br><span class="brand">Il ne te lâche pas.</span></div>
       <p>Une alarme qui refuse de se couper tant que tu n'as pas relevé ses défis : calculs, questions, mémoire, tâches du matin.</p>
       <div class="card flat" style="margin-top:16px">
         <div class="qi"><div class="n">1</div><div><b>Elle sonne</b><span>Même si tu appuies partout, elle continue.</span></div></div>
@@ -402,7 +402,7 @@
 
     <div class="onb-step" data-step="1">
       <div class="h1big">Comment tu t'appelles ?</div>
-      <p>C'est le prénom que Moussa criera pour te sortir du lit.</p>
+      <p>C'est le prénom que l'alarme criera pour te sortir du lit.</p>
       <input type="text" id="onb-name" value="Moussa" maxlength="20" autocomplete="given-name">
       <label>Ton premier réveil</label>
       <input type="time" id="onb-time" step="60">
@@ -432,7 +432,7 @@
         </ul>
       </div>
       <div class="setting" style="margin-top:14px;border:0">
-        <div class="txt"><b>J'ai compris</b><span>Moussa peut compter sur moi</span></div>
+        <div class="txt"><b>J'ai compris</b><span>Gawa peut compter sur moi</span></div>
         <label class="sw"><input type="checkbox" id="onb-ack"><i></i></label>
       </div>
     </div>
@@ -464,7 +464,7 @@
     </div>
 
     <div class="bubble" id="ring-bubble">
-      <div class="who"><span>●</span> Moussa</div>
+      <div class="who"><span>●</span> Gawa</div>
       <div class="q" id="ring-q">Réveille-toi. Tu ne peux pas couper avant d'avoir répondu.</div>
       <div class="hint" id="ring-hint"></div>
     </div>

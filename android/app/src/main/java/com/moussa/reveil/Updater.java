@@ -37,7 +37,7 @@ public final class Updater {
                 !activity.getPackageManager().canRequestPackageInstalls()) {
             main.post(() -> {
                 Toast.makeText(activity,
-                        "Autorise « Installer des applications inconnues » pour Réveil Moussa.",
+                        "Autorise « Installer des applications inconnues » pour Réveil Gawa.",
                         Toast.LENGTH_LONG).show();
                 try {
                     Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

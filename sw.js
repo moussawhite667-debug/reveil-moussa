@@ -1,10 +1,10 @@
 /* ===========================================================
-   Réveil Moussa — Service Worker
+   Réveil Gawa — Service Worker
    · met l'app en cache (fonctionne hors-ligne)
    · gère les notifications et le bouton "J'arrive"
    · tient un réveil de secours (periodicSync / minuterie)
    =========================================================== */
-const VERSION = 'moussa-v1.16.1';
+const VERSION = 'moussa-v1.17.0';
 const CORE = `${VERSION}-core`;
 const RUNTIME = `${VERSION}-runtime`;
 
@@ -126,7 +126,7 @@ function scheduleFallback(alarm) {
   const delay = Math.max(0, alarm.when - Date.now());
   if (delay > 24 * 3600 * 1000) return;   // au-delà d'un jour, on ne garde pas en mémoire
   fallbackTimer = setTimeout(() => {
-    self.registration.showNotification('Réveil Moussa — ' + (alarm.label || 'Debout'), {
+    self.registration.showNotification('Réveil Gawa — ' + (alarm.label || 'Debout'), {
       body: 'Je suis là. Ouvre l\'app et relève les défis.',
       icon: './icons/icon-192.png',
       badge: './icons/icon-96.png',
@@ -165,7 +165,7 @@ self.addEventListener('periodicsync', event => {
       const all = await self.clients.matchAll({ includeUncontrolled: true });
       if (!all.length) {
         // app fermée : on prévient au cas où un réveil serait dû
-        await self.registration.showNotification('Réveil Moussa', {
+        await self.registration.showNotification('Réveil Gawa', {
           body: 'Pense à ouvrir l\'app pour activer les défis du matin.',
           icon: './icons/icon-192.png',
           tag: 'moussa-reminder',

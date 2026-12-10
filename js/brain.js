@@ -1,5 +1,5 @@
 /* ===========================================================
-   brain.js — le cerveau de Moussa
+   brain.js — le cerveau de Gawa
    -----------------------------------------------------------
    Un seul endroit qui décide, pour chaque réveil :
      · quelle difficulté appliquer (celle d'hier + le contexte réel) ;
@@ -90,7 +90,7 @@ export function context(alarm, state, now = new Date()) {
 
 /**
  * Niveau effectif : la difficulté choisie par l'utilisateur, corrigée
- * par ce que Moussa a appris. Ne change jamais de plus d'un cran par
+ * par ce que Gawa a appris. Ne change jamais de plus d'un cran par
  * réveil, et jamais plus vite que ce que l'historique justifie.
  */
 export function level(alarm, state, ctx = context(alarm, state)) {
@@ -242,12 +242,12 @@ export function summary(state) {
   const t = trend(hist);
   const ctx = context({ difficulty: 2 }, state, new Date());
   let label;
-  if (!hist.length) label = 'Moussa n\'a encore rien appris : premier réveil à venir.';
+  if (!hist.length) label = 'Gawa n\'a encore rien appris : premier réveil à venir.';
   else if (t == null) label = 'Trop peu de matins pour juger.';
-  else if (t > 0.88) label = 'Tu te lèves proprement. Moussa va serrer la vis.';
-  else if (t > 0.7) label = 'Bon rythme, quelques erreurs. Moussa suit.';
-  else if (t > 0.5) label = 'Matins laborieux. Moussa reste ferme mais t\'écoute.';
-  else label = 'Réveils difficiles. Moussa allège pour ne pas te décourager.';
+  else if (t > 0.88) label = 'Tu te lèves proprement. Gawa va serrer la vis.';
+  else if (t > 0.7) label = 'Bon rythme, quelques erreurs. Gawa suit.';
+  else if (t > 0.5) label = 'Matins laborieux. Gawa reste ferme mais t\'écoute.';
+  else label = 'Réveils difficiles. Gawa allège pour ne pas te décourager.';
 
   return {
     score: t == null ? null : Math.round(t * 100),

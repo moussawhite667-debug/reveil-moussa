@@ -78,7 +78,7 @@ export function readImport(text) {
   }
 
   if (!parsed || parsed.app !== 'reveil-moussa' || !parsed.data) {
-    return { ok: false, message: 'Ce fichier ne vient pas de Réveil Moussa.' };
+    return { ok: false, message: 'Ce fichier ne vient pas de Réveil Gawa.' };
   }
   if (parsed.fingerprint !== fingerprint(JSON.stringify(parsed.data))) {
     return { ok: false, message: 'Sauvegarde modifiée ou abîmée : import refusé.' };

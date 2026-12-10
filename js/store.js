@@ -41,7 +41,7 @@ export const DEFAULT_TASKS = [
 
 export const WEEKDAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 
-/* Moussa : la voix grave et imposante de l'alarme */
+/* la voix grave et imposante de l'alarme */
 export const LINES = {
   wake: [
     'Moussa. C\'est moi. Tu ne vas pas rester dans ce lit une minute de plus.',
@@ -49,7 +49,7 @@ export const LINES = {
     'Moussa, ta journée commence et tu es encore sous la couette. On arrête ça.',
     'Moussa. Debout. Tu sais très bien que je ne vais pas te lâcher.',
     'Moussa ! Le lit ne te rapportera rien ce matin.',
-    'Je m\'appelle Moussa et je suis ton réveil. On ne dort pas quand je parle.',
+    'Je m\'appelle Gawa et je suis ton réveil. On ne dort pas quand je parle.',
     'Moussa, tu as trois secondes pour te réveiller correctement.',
     'Debout Moussa. C\'est reparti pour un tour.'
   ],

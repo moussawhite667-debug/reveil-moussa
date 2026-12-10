@@ -117,7 +117,7 @@ export async function start(alarm, cb, forced) {
     vibrate: alarm.vibrate !== false
   });
   if (st.settings.keepAwake) Notify.keepAwake(true);
-  Notify.show('Réveil Moussa — ' + (alarm.label || 'Debout'), 'Je suis là. Ouvre l\'app et relève les défis.', { tag: 'moussa-alarm' });
+  Notify.show('Réveil Gawa — ' + (alarm.label || 'Debout'), 'Je suis là. Ouvre l\'app et relève les défis.', { tag: 'moussa-alarm' });
 
   setClock(alarm.label);
   tickTimer = setInterval(() => { if (S) setClock(S.alarm.label); }, 5000);
@@ -260,7 +260,7 @@ function speakQuestion(ch) {
 
 /**
  * Énonce un calcul avec les clips enregistrés : « Combien font » + chiffres
- * + opérateur + chiffres. Chaque pièce est dite par la vraie voix de Moussa ;
+ * + opérateur + chiffres. Chaque pièce est dite par la vraie voix de Gawa ;
  * si une pièce manque, on repasse à la synthèse pour cette pièce-là.
  */
 function speakMathWithClips(ch, st) {
@@ -1022,15 +1022,15 @@ function uiParrot(ch) {
       if (sv) { sv.classList.remove('talk'); void sv.getBoundingClientRect(); sv.classList.add('talk'); }
     } catch (e) {}
     // Il crie PENDANT le défi. Deux règles :
-    //   - jamais deux voix en même temps : si la voix de Moussa parle, il se
+    //   - jamais deux voix en même temps : si la voix de Gawa parle, il se
     //     contente de crier à l'écran ;
-    //   - jamais avec la voix de Moussa : il a la sienne (les clips du
+    //   - jamais avec la voix de Gawa : il a la sienne (les clips du
     //     perroquet s'il existe, sinon la synthèse, plus basse et plus petite).
     try {
       if (!Voice.busy() && ch.parrot) {
         const clip = Voice.clipFor(line);
         if (clip) {
-          // sa vraie voix : un clip enregistré, plus bas que Moussa, et il
+          // sa vraie voix : un clip enregistré, plus bas que Gawa, et il
           // baisse la sonnerie le temps de son cri
           try { Sound.duck(900); } catch (e) {}
           Voice.playIds([clip], { volume: 0.5 });
@@ -1043,7 +1043,7 @@ function uiParrot(ch) {
           });
         }
         // sinon : il crie à l'écran, sans voix. Mieux vaut son cri écrit
-        // qu'une deuxième voix robotique par-dessus celle de Moussa.
+        // qu'une deuxième voix robotique par-dessus celle de Gawa.
       }
     } catch (e) {}
   };

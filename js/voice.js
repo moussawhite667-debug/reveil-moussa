@@ -1,5 +1,5 @@
 /* ===========================================================
-   voice.js — la voix de Moussa : grave, lente, imposante
+   voice.js — la voix de Gawa : grave, lente, imposante
    =========================================================== */
 import * as Sound from './sound.js';
 
@@ -8,7 +8,7 @@ let voices = [];
 let ready = false;
 
 /* ===========================================================
-   CLIPS ENREGISTRÉS (la vraie voix de Moussa)
+   CLIPS ENREGISTRÉS (la vraie voix de Gawa)
    voice/clips/*.mp3 — index dans voice/manifest.json
    =========================================================== */
 const CLIP_DIR = 'voice/clips/';
@@ -269,7 +269,7 @@ function profile(kind, settings) {
 }
 
 /**
- * Fait parler Moussa.
+ * Fait parler Gawa.
  * @param {string} text
  * @param {object} o {voice:'deep'|'normal'|'text', settings, interrupt, onEnd, duck}
  */
@@ -317,7 +317,7 @@ function synthSay(text, o = {}) {
   speaking = true;
   if (o.interrupt !== false) { try { synth.cancel(); } catch (e) {} }
   if (o.duck !== false) Sound.duck(1400 + String(text).length * 45);
-  // volume demandé (les cris du perroquet sont plus bas que la voix de Moussa)
+  // volume demandé (les cris du perroquet sont plus bas que la voix de Gawa)
   const vol = o.volume == null ? 1 : Math.max(0, Math.min(1, o.volume));
 
   const u = new SpeechSynthesisUtterance(String(text));
@@ -499,7 +499,7 @@ export function sayWithGong(text, o = {}) {
 
 /** la voix testée dans les réglages */
 export function demo(kind, settings) {
-  say('Moussa. Debout. Combien font sept fois huit ? Réponds vite.', {
+  say('Gawa. Debout. Combien font sept fois huit ? Réponds vite.', {
     voice: kind, settings, duck: false
   });
 }

@@ -107,7 +107,7 @@ public class AlarmService extends Service {
             b.setPriority(Notification.PRIORITY_MAX);
         }
         b.setSmallIcon(R.drawable.ic_stat_alarm)
-                .setContentTitle("Réveil Moussa — " + label)
+                .setContentTitle("Réveil Gawa — " + label)
                 .setContentText("Réponds aux défis pour couper l'alarme.")
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setOngoing(true)

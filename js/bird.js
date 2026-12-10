@@ -1,5 +1,5 @@
 /* ===========================================================
-   bird.js — le perroquet de Moussa
+   bird.js — le perroquet de Gawa
    -----------------------------------------------------------
    Le perroquet ne sert à rien, et c'est exactement pour ça qu'il
    fonctionne. Il ne fait pas gagner, il humilie après coup :
@@ -7,7 +7,7 @@
      0. Il est LÀ tout le temps, sur son perchoir, en grand, et il
         a son humeur. On peut le caresser, lui donner une graine,
         l'asticoter : il répond, et il s'en souvient.
-     1. Il parle à la place de Moussa : Moussa fait la voix grave,
+     1. Il parle à la place de Gawa : la voix grave du réveil,
         le perroquet la voix aiguë.
      2. Il répète mal la phrase, en criant, et se trompe.
      3. Après l'échec il commente, et son commentaire est enregistré
@@ -24,7 +24,7 @@ import * as Dialog from './dialog.js';
 
 /* phrases que le perroquet escamote : il en change un mot, toujours pareil */
 export const TONGUE_TWISTERS = [
-  'Moussa débout comme un douze',
+  'Debout comme un douze',
   'Le père Noël coincé dans la cheminée',
   'Je suis réveillé et je ne me rendors pas',
   'Trois petits chats sous la couette',
@@ -206,7 +206,7 @@ export function touch(kind) {
   };
 }
 
-/* ce qu'il dit quand Moussa se rate — ou réussit */
+/* ce qu'il dit quand tu te rates — ou réussit */
 export function comment(ok) {
   // une fois sur deux, la vanne vient du sac : elle tourne, elle ne se répète pas
   if (!ok && Math.random() < 0.5) {
