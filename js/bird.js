@@ -20,6 +20,7 @@
 
 import * as Store from './store.js';
 import * as Ch from './challenges.js';
+import * as Dialog from './dialog.js';
 
 /* phrases que le perroquet escamote : il en change un mot, toujours pareil */
 export const TONGUE_TWISTERS = [
@@ -207,6 +208,11 @@ export function touch(kind) {
 
 /* ce qu'il dit quand Moussa se rate — ou réussit */
 export function comment(ok) {
+  // une fois sur deux, la vanne vient du sac : elle tourne, elle ne se répète pas
+  if (!ok && Math.random() < 0.5) {
+    const lvl = Store.get().settings.zingLevel || 2;
+    return Dialog.zingerBag.next(lvl >= 3 ? 'mechante' : lvl === 2 ? 'vache' : 'doux');
+  }
   return Ch.pick(ok ? PARROT_GOOD : PARROT_SASS);
 }
 

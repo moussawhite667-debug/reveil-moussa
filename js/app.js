@@ -11,10 +11,17 @@ import * as Secure from './secure.js';
 import * as Ch from './challenges.js';
 import * as Notify from './notify.js';
 import * as Ring from './ring.js';
+import * as Dialog from './dialog.js';
+
+// le dialogue lit le niveau de vannes choisi dans les réglages
+Dialog.setZingLevelSource(() => {
+  const l = Store.get().settings.zingLevel || 2;
+  return l >= 3 ? 'mechante' : l === 2 ? 'vache' : 'doux';
+});
 
 const $ = id => document.querySelector(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 
 let deferredInstall = null;
 let tickHandle = null;
@@ -574,6 +581,14 @@ function renderSettings() {
   $('#s-rate').value = st.settings.voiceRate;
   $('#s-volume').value = st.settings.volume;
   $('#s-sass').checked = st.settings.sass;
+  const zl = st.settings.zingLevel || 2;
+  const zlab = $('#s-zing-label');
+  if (zlab) zlab.textContent = zl >= 3 ? 'Machiavélique : il vise là où ça fait mal'
+    : zl === 2 ? 'Venimeux : moqueur et direct' : 'Doux : taquin, jamais méchant';
+  [1, 2, 3].forEach(n => {
+    const b = $('#s-zing-' + n);
+    if (b) b.classList.toggle('ok', n === zl);
+  });
   $('#s-proof').checked = st.settings.proof !== false;
   $('#s-parrot').checked = st.settings.parrot !== false;
   try {
@@ -625,6 +640,20 @@ function bindSettings() {
     Sound.ui.step();
   };
   $('#s-sass').onchange = e => { Store.get().settings.sass = e.target.checked; Store.save(); };
+  [1, 2, 3].forEach(n => {
+    const b = $('#s-zing-' + n);
+    if (b) b.onclick = () => {
+      const st2 = Store.get();
+      st2.settings.zingLevel = n;
+      st2.settings.sass = true;
+      Store.save();
+      renderSettings();
+      const level = n >= 3 ? 'mechante' : n === 2 ? 'vache' : 'doux';
+      const demo = Dialog.zingerBag.nextFor(level, st2.name);
+      toast('« ' + demo.slice(0, 90) + ' »', 3400);
+      Voice.say(demo, { voice: st2.alarms[0]?.voice, settings: st2.settings, duck: true });
+    };
+  });
   $('#s-proof').onchange = e => { Store.get().settings.proof = e.target.checked; Store.save(); };
   $('#s-parrot').onchange = e => { Store.get().settings.parrot = e.target.checked; Store.save(); };
   const updBtn = $('#s-update');
@@ -1160,11 +1189,19 @@ window.MOUSSA = {
   version: VERSION,
   state: () => Store.get(),
   start: (cfg) => Ring.start(Object.assign(Store.newAlarm(), cfg || {}), () => renderAll()),
+  /** pour les tests et le diagnostic : joue UN défi précis, sans hasard */
+  startWith: (ch, cfg) => {
+    const alarm = Object.assign(Store.newAlarm(), cfg || {});
+    alarm.challengeCount = 1;
+    Ring.start(alarm, () => renderAll(), [ch]);
+  },
   stop: () => Ring.stopIfOpen(),
   ring: Ring,
   store: Store,
   checkUpdates: (manual) => checkUpdate(!!manual),
   pending: () => pendingUpdate,
   challenges: Ch,
+  dialog: Dialog,       // les conversations (langue, crush, anges, DM) + le sac à vannes
+  zingers: () => Dialog.zingerLine('vache', Store.get().name),
   voice: Voice          // exposé pour le diagnostic (voix, clips, canal)
 };

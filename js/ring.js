@@ -46,7 +46,12 @@ const name = () => (Store.get().name || 'Moussa').trim() || 'Moussa';
 const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 function withSass(t) {
   const st = Store.get();
-  return st.settings.sass ? t + ' ' + Ch.pick(Store.LINES.sass) + '.' : t;
+  if (!st.settings.sass) return t;
+  // une fois sur trois, la vanne est longue et vient du sac (elle tourne)
+  const lvl = st.settings.zingLevel || 2;
+  const level = lvl >= 3 ? 'mechante' : lvl === 2 ? 'vache' : 'doux';
+  if (Math.random() < 0.34) return t + ' ' + Dialog.zingerBag.nextFor(level, name());
+  return t + ' ' + Ch.pick(Store.LINES.sass) + '.';
 }
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -74,14 +79,15 @@ function setClock(label) {
 /* ===========================================================
    DÉMARRAGE
    =========================================================== */
-export async function start(alarm, cb) {
+export async function start(alarm, cb, forced) {
   const st = Store.get();
   onFinished = cb || null;
   if (S) end(false);
 
   // le cerveau décide : niveau, nombre de défis, ordre, preuves
   const P = Brain.plan(alarm, st);
-  const list = P.list;
+  // `forced` : liste imposée (test, diagnostic, rejeu d'un défi précis)
+  const list = Array.isArray(forced) && forced.length ? forced : P.list;
   S = {
     alarm, list, index: 0, plan: P, snoozes: 0, startedAt: Date.now(),
     volume: st.settings.volume, resolved: 0, errors: 0,

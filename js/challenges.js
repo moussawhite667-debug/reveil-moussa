@@ -467,7 +467,7 @@ export function build(alarm, state) {
   if (cats.parrot && (state.settings ? state.settings.parrot !== false : true)) {
     add(() => _parrotChallenge(diff, state), 2);
   }
-  if (cats.dialog) { add(() => Dialog.languageDialog(diff), 2); }
+  if (cats.dialog) { add(() => Dialog.pickDialog(diff), 2); }
   if (cats.shake) add(() => shakeChallenge(diff), 1);
   // les tâches avec preuve photo n'entrent que si le réglage est actif
   const proofOn = !(state.settings && state.settings.proof === false);
@@ -507,7 +507,7 @@ export function build(alarm, state) {
   // passe aussi dans les trois premiers défis. Deux voix, deux mécaniques.
   const dialogOn = !!(alarm.categories && alarm.categories.dialog);
   if (dialogOn && !list.some(c => c.type === 'dialog')) {
-    const dc = unique.find(c => c.type === 'dialog') || Dialog.languageDialog(diff);
+    const dc = unique.find(c => c.type === 'dialog') || Dialog.pickDialog(diff);
     if (dc) {
       if (list.length >= 3) list[2] = dc;
       else list.push(dc);

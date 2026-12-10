@@ -55,7 +55,9 @@ export const LINES = {
   ],
   sass: [
     'la patate', 'la marmotte', 'le loir', 'la boulette', 'le zombie', 'le roi du snooze',
-    'le champion du bouton', 'l\'expert en excuses', 'la star du matelas', 'le roi de la couette'
+    'le champion du bouton', 'l\'expert en excuses', 'la star du matelas', 'le roi de la couette',
+    'la cruche', 'le sac de sable', 'la limace', 'le rôti', 'la larve', 'le burrito',
+    'la chaussette', 'le mollusque', 'l\'omelette', 'le plot de chantier'
   ],
   wrong: [
     'Faux.', 'Non.', 'Raté.', 'Ce n\'est pas ça.', 'Pas du tout.',
@@ -125,6 +127,7 @@ export function defaults() {
       hardMode: false,
       penalties: true,
       sass: true,
+      zingLevel: 2,
       proof: true,
       parrot: true,
       perroquet: { amitie: 50, caresses: 0, graines: 0, taquineries: 0, mood: 'curieux', last: 0, said: '…' },

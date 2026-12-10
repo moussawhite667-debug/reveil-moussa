@@ -27,18 +27,100 @@ import * as Ch from './challenges.js';
 
 /* Les langues dans lesquelles on peut piéger quelqu'un au réveil */
 export const LANGUAGES = {
-  portugais: { word: 'oui', answer: 'sim', alt: ['sim', 'sin', 'simm', 'saint'], de: 'de portugais', flag: '🇵🇹', star: 'Ronaldo' },
-  anglais:   { word: 'oui', answer: 'yes', alt: ['yes', 'yess', 'yès'], de: 'd\'anglais', flag: '🇬🇧', star: 'Beckham' },
-  espagnol:  { word: 'oui', answer: 'si', alt: ['si', 'sí', 'sii'], de: 'd\'espagnol', flag: '🇪🇸', star: 'Nadal' },
-  italien:   { word: 'oui', answer: 'si', alt: ['si', 'sì', 'sii'], de: 'd\'italien', flag: '🇮🇹', star: 'Balotelli' },
-  allemand:  { word: 'oui', answer: 'ja', alt: ['ja', 'ya', 'jah'], de: 'd\'allemand', flag: '🇩🇪', star: 'Klopp' },
-  wolof:     { word: 'oui', answer: 'waaw', alt: ['waaw', 'waw', 'wao'], de: 'de wolof', flag: '🇸🇳', star: 'Sadio Mané' }
+  portugais: { word: 'oui', answer: 'sim', alt: ['sim', 'sin', 'simm', 'saint'], de: 'de portugais', flag: '🇵🇹', star: 'Ronaldo', tease: 'Tu t\'es pris pour Ronaldo ou quoi ?' },
+  anglais:   { word: 'oui', answer: 'yes', alt: ['yes', 'yess', 'yès'], de: 'd\'anglais', flag: '🇬🇧', star: 'Beckham', tease: 'Beckham il parle mieux que toi, et il est vieux.' },
+  espagnol:  { word: 'oui', answer: 'si', alt: ['si', 'sí', 'sii'], de: 'd\'espagnol', flag: '🇪🇸', star: 'Nadal', tease: 'Nadal, lui, il répond du premier coup.' },
+  italien:   { word: 'oui', answer: 'si', alt: ['si', 'sì', 'sii'], de: 'd\'italien', flag: '🇮🇹', star: 'Balotelli', tease: 'Même Balotelli il aurait trouvé.' },
+  allemand:  { word: 'oui', answer: 'ja', alt: ['ja', 'ya', 'jah'], de: 'd\'allemand', flag: '🇩🇪', star: 'Klopp', tease: 'Klopp il crie plus fort que toi, et il a raison.' },
+  wolof:     { word: 'oui', answer: 'waaw', alt: ['waaw', 'waw', 'wao'], de: 'de wolof', flag: '🇸🇳', star: 'Sadio Mané', tease: 'Sadio Mané, lui, il marque. Toi tu bafouilles.' }
 };
 
 /* son humeur : elle change ses répliques, pas seulement son ton */
 export const MOODS = ['patiente', 'pressee', 'moqueuse'];
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* ------------------------------------------------------------------
+   LE SAC À VANNES
+   ------------------------------------------------------------------
+   Des répliques courtes, méchantes juste ce qu'il faut, pensées pour
+   être DITES à voix haute à 6 h du matin. L'algorithme ne les récite
+   pas dans l'ordre : il mélange un sac, le vide, le remplit autrement.
+   Deux réveils de suite ne racontent donc jamais la même engueulade.
+   ------------------------------------------------------------------ */
+export const ZINGERS = {
+  doux: [
+    'T\'as rêvé de qui cette nuit ? Tu veux que je lui raconte ta tête, là, maintenant ?',
+    'Tu parles encore. Je n\'ai rien demandé, moi.',
+    'Ah, on est réveillé ? On ne dirait pas, à t\'entendre.',
+    'Je t\'écoute. Enfin, je te supporte.',
+    'Ça va, je peux continuer toute la matinée. Toi, non.'
+  ],
+  vache: [
+    'La seule cruche ici, c\'est toi.',
+    'Tu bafouilles. C\'est mignon, mais c\'est raté.',
+    'Ma grand-mère répond plus vite, et elle dort.',
+    'Il va découvrir ta vraie tête, sans mascara.',
+    'Tu as le cerveau encore dans l\'oreiller.',
+    'Là, tu es en train de perdre contre un réveil. Un réveil.',
+    'Je connais ta voix de quand tu mens. C\'est celle-là.',
+    'Six heures du matin et déjà un raté. Belle journée.',
+    'Ne me remercie pas, j\'adore humilier les gens à jeun.',
+    'Tu te bats contre une horloge. Et l\'horloge gagne.'
+  ],
+  mechante: [
+    'Franchement, je ne sais pas comment tu fais pour être aussi mauvais.',
+    'C\'est gênant. Vraiment gênant.',
+    'Tu veux que je prévienne quelqu\'un ? Qu\'il vienne constater ?',
+    'Tu étais meilleur hier. Hier aussi tu étais mauvais, remarque.',
+    'Un bébé répondrait. Un bébé. Qui ne sait pas parler.',
+    'Tu as réussi à me décevoir alors que je ne crois en rien.',
+    'Je vais te le redire lentement, au cas où ton cerveau aurait fui.',
+    'Ah, ça y est, tu réfléchis. Ça se voit, ça fait du bruit.'
+  ],
+  pompes: [
+    'Tu as le temps de te tromper, mais pas de te lever ?',
+    'Tu as une énergie folle pour mal répondre.',
+    'J\'aime bien quand tu essaies. C\'est courageux. C\'est inutile, mais courageux.'
+  ]
+};
+
+/** un mélange franc (Fisher-Yates) — le sac n'est jamais deux fois pareil */
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+/**
+ * Serviteur de vannes : un sac par niveau d'agressivité.
+ * La vanne ne revient qu'une fois le sac vidé, et jamais deux fois de suite
+ * la même que la précédente.
+ */
+export const zingerBag = (() => {
+  const bags = {};
+  let last = null;
+  return {
+    next(level) {
+      const key = ZINGERS[level] ? level : 'vache';
+      if (!bags[key] || !bags[key].length) bags[key] = shuffle(ZINGERS[key]);
+      let v = bags[key].pop();
+      if (v === last && bags[key].length) { bags[key].unshift(v); v = bags[key].pop(); }
+      last = v;
+      return v;
+    },
+    /** avec le prénom de la personne : « Moussa, tu bafouilles. » */
+    nextFor(level, name) {
+      const v = this.next(level);
+      const n = String(name || '').trim();
+      if (!n || Math.random() < 0.35) return v;
+      return n + ', ' + v.charAt(0).toLowerCase() + v.slice(1);
+    }
+  };
+})();
 
 /* ------------------------------------------------------------------
    LE GRAPHE
@@ -193,6 +275,18 @@ export function classify(node, said) {
   const raw = Ch.normalize(String(said || '')).trim();
   if (!raw) return 'silence';
   if (!node || !node.expect) return 'silence';
+
+  // les attentes spéciales : un prénom (n'importe lequel), n'importe quoi,
+  // ou un « oui » sous toutes ses formes
+  if (node.expect === '__any__') return 'good';
+  if (node.expect === '__name__') {
+    const words = raw.split(/[^a-z\u00e0-\u00ff]+/i).filter(w => w.length >= 2);
+    return words.length ? 'good' : 'bad';
+  }
+  if (node.expect === '__yes__') {
+    const yes = ['oui', 'ouais', 'yes', 'yep', 'ok', 'si', 'sim', 'waaw', 'ja', 'daccord', 'voila'];
+    return yes.some(y => raw.includes(y)) ? 'good' : 'bad';
+  }
   const accept = (node.accept || [node.expect]).map(a => Ch.normalize(a));
   if (accept.some(a => a && (raw === a || raw.includes(a) || a.includes(raw)))) return 'good';
   return 'bad';
@@ -264,3 +358,262 @@ export function summary(state) {
 export function remember(won) {
   return won ? { gagnees: 1, perdues: 0 } : { gagnees: 0, perdues: 1 };
 }
+
+/* ------------------------------------------------------------------
+   LES AUTRES CONVERSATIONS
+   ------------------------------------------------------------------
+   Trois autres façons de se faire insulter au réveil, toutes inspirées
+   de la même mécanique : on engage, on coupe, on presse, on se moque,
+   on raccroche. Toujours un graphe — jamais de hasard qui décide seul.
+   ------------------------------------------------------------------ */
+
+const CRUSH_LINES = [
+  { who: 'elle', say: 'T\'as rêvé de qui, cette nuit ?' },
+  { who: 'lui',  say: 'Euh… de mon crush.' },
+  { who: 'elle', say: 'Ah. Le crush. Bien sûr.' },
+  { who: 'lui',  say: 'Quoi ? C\'est vrai en plus.' },
+  { who: 'elle', say: 'Non mais je juge, continue.' }
+];
+
+/** le crush : elle veut un prénom, et elle ne lâche pas */
+export function crushDialog(diff = 2) {
+  const d = Math.max(1, Math.min(5, diff));
+  const nodes = {
+    open: {
+      say: 'Alors. Ce rêve. Il y avait qui dedans ?',
+      mood: 'patiente',
+      expect: '__name__',
+      wait: Math.max(4000, 7000 - d * 600),
+      good: 'judge',
+      bad: 'noName',
+      silence: 'insist'
+    },
+    noName: {
+      say: 'Ce n\'est pas un prénom, ça. Un prénom. Vite.',
+      mood: 'pressée',
+      expect: '__name__',
+      wait: Math.max(3500, 6000 - d * 550),
+      good: 'judge',
+      bad: 'noName2',
+      silence: 'insist'
+    },
+    noName2: {
+      say: 'Bon. Je vais faire semblant d\'avoir compris. Mais je note.',
+      mood: 'moqueuse',
+      auto: true,
+      next: 'judge'
+    },
+    insist: {
+      say: 'Tu dors encore ? Le prénom. Maintenant.',
+      mood: 'pressée',
+      expect: '__name__',
+      wait: Math.max(3200, 5600 - d * 520),
+      good: 'judge',
+      bad: 'noName2',
+      silence: 'noName2'
+    },
+    judge: {
+      say: 'Ha. Celui-là. Tu veux que je lui dise, ou tu préfères mourir seul ?',
+      mood: 'moqueuse',
+      auto: true,
+      next: 'threat'
+    },
+    threat: {
+      say: 'Photo de toi, debout, maintenant. Et souris, je lui envoie.',
+      mood: 'pressée',
+      auto: true,
+      next: 'close'
+    },
+    close: {
+      say: 'C\'est ton dos. Ciao.',
+      mood: 'moqueuse',
+      auto: true,
+      end: true
+    }
+  };
+  return {
+    type: 'dialog', category: 'dialog', kind: 'crush',
+    q: 'Dis un prénom à voix haute',
+    answer: '', gap: 1200, mood: 'patiente', need: 1,
+    dialog: { nodes, start: 'open', name: '__name__' }
+  };
+}
+
+/** les anges : elle demande un truc impossible et se moque de la réponse */
+export function angelsDialog(diff = 2) {
+  const d = Math.max(1, Math.min(5, diff));
+  const nodes = {
+    open: {
+      say: 'Question du matin. Combien d\'anges peuvent tenir sur une tête d\'épingle ?',
+      mood: 'patiente',
+      expect: '__any__',
+      wait: Math.max(4000, 7500 - d * 650),
+      good: 'whatever',
+      bad: 'whatever',
+      silence: 'push'
+    },
+    push: {
+      say: 'Pas de réponse ? Alors je réponds pour toi : aucun. Voilà. C\'était simple.',
+      mood: 'pressée',
+      auto: true,
+      next: 'whatever'
+    },
+    whatever: {
+      say: pick([
+        'De toute façon c\'est faux. Mais continue, ça m\'occupe.',
+        'J\'adore quand tu réfléchis. On dirait du calcul.',
+        'Bien essayé. Nul, mais essayé.'
+      ]),
+      mood: 'moqueuse',
+      auto: true,
+      next: 'press'
+    },
+    press: {
+      say: 'Allez, on accélère. Trois nombres à l\'envers, vite.',
+      mood: 'pressée',
+      auto: true,
+      next: 'close'
+    },
+    close: {
+      say: 'Fini. Debout, et arrête de penser aux anges.',
+      mood: 'moqueuse',
+      auto: true,
+      end: true
+    }
+  };
+  return {
+    type: 'dialog', category: 'dialog', kind: 'anges',
+    q: 'Réponds n\'importe quoi, mais réponds', answer: '', gap: 1100,
+    mood: 'patiente', need: 1, dialog: { nodes, start: 'open' }
+  };
+}
+
+/** la vanne à DM : le chantage affectif le plus court possible */
+export function dmDialog(diff = 2) {
+  const d = Math.max(1, Math.min(5, diff));
+  const names = ['ta mère', 'ton patron', 'ton ex', 'le groupe de la famille', 'ton crush'];
+  const target = pick(names);
+  const nodes = {
+    open: {
+      say: 'Tu sais que je peux écrire à ' + target + ' ? J\'ai le temps, moi.',
+      mood: 'moqueuse',
+      expect: '__yes__',
+      wait: Math.max(3500, 6500 - d * 550),
+      good: 'ok',
+      bad: 'worse',
+      silence: 'worse'
+    },
+    worse: {
+      say: 'Tu ne réponds pas. J\'écris. Je commence par « il est 6 h et il dort ».',
+      mood: 'pressée',
+      expect: '__yes__',
+      wait: Math.max(3200, 6000 - d * 500),
+      good: 'ok',
+      bad: 'close',
+      silence: 'close'
+    },
+    ok: {
+      say: 'Bon. Tu as sauvé ' + target + '. Pour cette fois.',
+      mood: 'moqueuse',
+      auto: true,
+      next: 'close'
+    },
+    close: {
+      say: 'Lève-toi. Et ne me tente pas.',
+      mood: 'moqueuse',
+      auto: true,
+      end: true
+    }
+  };
+  return {
+    type: 'dialog', category: 'dialog', kind: 'dm',
+    q: 'Dis « oui » à voix haute', answer: 'oui', gap: 1100,
+    mood: 'moqueuse', need: 1, dialog: { nodes, start: 'open' }
+  };
+}
+
+/** la vanne volante : une seule réplique, sans attente — pour le perroquet */
+export function zingerLine(level, name) {
+  return zingerBag.nextFor(level || 'vache', name);
+}
+
+/* ------------------------------------------------------------------
+   LE SÉLECTEUR
+   ------------------------------------------------------------------
+   L'algorithme tire le type de conversation (langue, crush, anges, DM)
+   en tenant compte de la difficulté et du hasard maîtrisé : pas deux
+   conversations du même genre d'affilée.
+   ------------------------------------------------------------------ */
+let lastKind = null;
+
+export function pickDialog(diff = 2) {
+  const kinds = ['langue', 'langue', 'crush', 'anges', 'dm', 'vanne'];
+  let kind = kinds[Math.floor(Math.random() * kinds.length)];
+  if (kind === lastKind) kind = kinds[(kinds.indexOf(kind) + 1) % kinds.length];
+  lastKind = kind;
+  if (kind === 'crush') return crushDialog(diff);
+  if (kind === 'anges') return angelsDialog(diff);
+  if (kind === 'dm') return dmDialog(diff);
+  if (kind === 'vanne') return vanneDialog(diff);
+  return languageDialog(diff);
+}
+
+/** la vanne à répéter : la personne doit répéter l'insulte, sinon elle reste au lit */
+export function vanneDialog(diff = 2) {
+  const d = Math.max(1, Math.min(5, diff));
+  const lvl = (chosenLevel && chosenLevel()) || 'vache';
+  const first = zingerBag.nextFor(lvl, '');
+  const second = zingerBag.next(lvl);
+  // le mot-clé : le plus long mot de la vanne, c'est lui qu'on fait répéter
+  const words = String(first).replace(/[^a-zA-Zà-ÿ' ]/g, ' ').split(/\s+/)
+    .filter(w => w.length >= 5).sort((a, b) => b.length - a.length);
+  const key = (words[0] || 'debout').toLowerCase();
+
+  const nodes = {
+    open: {
+      say: first,
+      mood: 'moqueuse',
+      expect: key,
+      accept: [key],
+      wait: Math.max(3200, 6200 - d * 520),
+      good: 'again',
+      bad: 'repeat',
+      silence: 'repeat'
+    },
+    repeat: {
+      say: 'Non. Répète après moi, lentement : « ' + key + ' ».',
+      mood: 'pressée',
+      expect: key,
+      accept: [key],
+      wait: Math.max(3000, 5800 - d * 500),
+      good: 'again',
+      bad: 'close',
+      silence: 'close'
+    },
+    again: {
+      say: second,
+      mood: 'moqueuse',
+      auto: true,
+      next: 'close'
+    },
+    close: {
+      say: pick([
+        'Voilà. Tu répètes mes insultes. C\'est beau, le matin.',
+        'Bien. Tu sais encore parler. Debout.',
+        'C\'est bon. Je te lâche. Pour aujourd\'hui.'
+      ]),
+      mood: 'moqueuse',
+      auto: true,
+      end: true
+    }
+  };
+  return {
+    type: 'dialog', category: 'dialog', kind: 'vanne',
+    q: 'Répète le mot à voix haute', answer: key, gap: 1100,
+    mood: 'moqueuse', need: 1, dialog: { nodes, start: 'open' }
+  };
+}
+
+/** le niveau de vannes vient des réglages : on le branche ici, une fois */
+let chosenLevel = null;
+export function setZingLevelSource(fn) { chosenLevel = typeof fn === 'function' ? fn : null; }
