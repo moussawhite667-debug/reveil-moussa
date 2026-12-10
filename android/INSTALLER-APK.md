@@ -1,4 +1,4 @@
-# Réveil Moussa — APK Android (alarme écran éteint)
+# Réveil Gawa — APK Android (alarme écran éteint)
 
 Cette version native règle le seul point qu'une PWA ne peut pas régler :
 **l'alarme sonne écran éteint, application fermée, après un redémarrage.**

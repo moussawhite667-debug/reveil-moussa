@@ -1,4 +1,4 @@
-# Mettre Réveil Moussa en ligne (GitHub)
+# Mettre Réveil Gawa en ligne (GitHub)
 
 Trois choses à faire, dans l'ordre. Compte ~10 minutes.
 

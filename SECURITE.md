@@ -1,4 +1,4 @@
-# Sécurité de Réveil Moussa
+# Sécurité de Réveil Gawa
 
 Document de référence : ce qui protège l'application, pourquoi, et ce qui reste
 hors de portée. Écrit pour être lu par quelqu'un qui veut vérifier, pas seulement

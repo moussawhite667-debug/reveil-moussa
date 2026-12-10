@@ -1,4 +1,4 @@
-# Installer Réveil Moussa
+# Installer Réveil Gawa
 
 Deux façons. **L'APK est la vraie alarme** : elle sonne écran éteint, application
 fermée, même après un redémarrage du téléphone. La version web est plus simple à
@@ -27,8 +27,8 @@ Android demandera d'autoriser l'installation depuis cette source :
 | Autorisation | Pourquoi | Où |
 |---|---|---|
 | **Notifications** | afficher l'écran d'alarme | la boîte de dialogue qui s'ouvre |
-| **Alarme et rappels** | sonner à l'heure exacte | Paramètres → Applications → Réveil Moussa → Alarme et rappels |
-| **Sans restriction de batterie** | ne pas être endormie la nuit | Paramètres → Applications → Réveil Moussa → Batterie → **Sans restriction** |
+| **Alarme et rappels** | sonner à l'heure exacte | Paramètres → Applications → Réveil Gawa → Alarme et rappels |
+| **Sans restriction de batterie** | ne pas être endormie la nuit | Paramètres → Applications → Réveil Gawa → Batterie → **Sans restriction** |
 
 La troisième est **la plus importante**. Sans elle, Android met l'app en veille
 au bout de quelques heures et le réveil n'arrive pas. L'app a un bouton
@@ -77,7 +77,7 @@ Pour un réveil qui doit fonctionner à 5 h du matin, prends l'APK.
 
 Dans l'ordre, du plus fréquent au plus rare :
 
-1. **Batterie non débridée** → Paramètres → Applications → Réveil Moussa →
+1. **Batterie non débridée** → Paramètres → Applications → Réveil Gawa →
    Batterie → *Sans restriction*. C'est la cause n°1.
 2. **Alarme et rappels refusés** → même écran → *Alarme et rappels* → autoriser.
 3. **Sonnerie du téléphone en silencieux** : l'app utilise le canal *alarme*,
@@ -87,7 +87,7 @@ Dans l'ordre, du plus fréquent au plus rare :
    au démarrage.
 5. **Tu as changé d'heure ou de fuseau** : l'app se resynchronise, mais ouvre-la
    une fois après un voyage.
-6. **Mode Ne pas déranger** : autorise Réveil Moussa dans les exceptions, sinon
+6. **Mode Ne pas déranger** : autorise Réveil Gawa dans les exceptions, sinon
    DND bloque le son.
 
 ---

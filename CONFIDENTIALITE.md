@@ -1,8 +1,8 @@
-# Politique de confidentialité — Réveil Moussa
+# Politique de confidentialité — Réveil Gawa
 
 **Dernière mise à jour : 10 décembre 2026**
 
-Réveil Moussa est une application de réveil qui ne se coupe qu'après des défis.
+Réveil Gawa est une application de réveil qui ne se coupe qu'après des défis.
 Cette page explique, sans détour, quelles données l'application utilise et ce
 qu'elle n'en fait pas.
 

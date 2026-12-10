@@ -1,4 +1,4 @@
-# Réveil Moussa — v1.1 · PWA + Android
+# Réveil Gawa — v1.1 · PWA + Android
 
 **En ligne :** https://moussawhite667-debug.github.io/reveil-moussa/
 **APK (Android) :** https://github.com/moussawhite667-debug/reveil-moussa/releases/latest

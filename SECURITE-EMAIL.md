@@ -1,14 +1,14 @@
 # E-mail au service sécurité
 
 **À :** securite@… (service sécurité / RSSI)
-**De :** Moussa — projet « Réveil Moussa »
-**Objet :** Réveil Moussa 1.14.0 — note d'audit, mesures de protection et autorisations Android demandées
+**De :** Moussa — projet « Réveil Gawa »
+**Objet :** Réveil Gawa 1.14.0 — note d'audit, mesures de protection et autorisations Android demandées
 
 ---
 
 Bonjour,
 
-Je vous transmets, comme demandé, la note de sécurité de l'application **Réveil Moussa**
+Je vous transmets, comme demandé, la note de sécurité de l'application **Réveil Gawa**
 (paquet `com.moussa.reveil`, version 1.14.0, versionCode 29). Elle couvre trois points :
 ce que l'application fait, ce que j'ai corrigé côté protection, et les autorisations
 qu'elle demande à Android — avec, pour chacune, la raison et la conséquence d'un refus.
@@ -105,4 +105,4 @@ versions et les APK signés sont publics :
 
 Bien à vous,
 **Moussa**
-Projet Réveil Moussa — Abidjan
+Projet Réveil Gawa — Abidjan

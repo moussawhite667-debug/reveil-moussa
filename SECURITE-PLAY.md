@@ -69,7 +69,7 @@ Type utilisé : **`mediaPlayback`**
 
 **Description de la fonctionnalité** (à copier) :
 
-> Réveil Moussa est une alarme qui ne s'arrête qu'après des défis. Quand
+> Réveil Gawa est une alarme qui ne s'arrête qu'après des défis. Quand
 > l'heure programmée arrive, l'application démarre un service de premier plan
 > de type `mediaPlayback` pour jouer la sonnerie et la voix de l'alarme en
 > continu, écran éteint et application fermée.
@@ -99,7 +99,7 @@ the background.*
 
 ## 4. Annonce et fiche du Play Store
 
-**Nom** : Réveil Moussa
+**Nom** : Réveil Gawa
 **Description courte** (80 caractères max) :
 
 > Une alarme qui ne se coupe qu'après des défis. Debout, pour de vrai.
